@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cell, entriesCsv } from "@/lib/export";
 import { correlation, dailySeries, frequency, parseRange, summary, withMeds, type E, type M } from "@/lib/insights";
 
-const e = (at: string, symptom: string, severity: number, pain = 0): E => ({ id: at, at: new Date(at), symptom, severity, pain, persistence: "hours", note: null });
+const e = (at: string, symptom: string, severity: number, pain = 0): E => ({ id: at, at: new Date(at), symptom, severity, pain, persistence: "hours", regions: [], note: null });
 const m = (at: string, name: string): M => ({ id: at + name, at: new Date(at), name, dose: "1", unit: "mg", kind: "medication", note: null });
 const es = [e("2026-12-01T08:00", "Headache", 4, 2), e("2026-12-01T20:00", "Headache", 8, 6), e("2026-12-03T09:00", "Nausea", 3)];
 

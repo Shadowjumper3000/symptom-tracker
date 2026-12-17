@@ -37,12 +37,27 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
       // Pain details live behind "More details" (open for pain symptoms), duration too.
       await page.getByLabel("Pain level (0 none, 10 worst)").fill("4");
       await page.getByLabel("Pain character").selectOption("sharp");
+      // Body map: multi-select, front and back views share the selection, keyboard works.
+      await page.getByRole("checkbox", { name: "Left knee, front view" }).click();
+      await page.getByRole("checkbox", { name: "Head, front view" }).press("Space");
+      await page.getByRole("checkbox", { name: "Lower back, back view" }).click();
+      await expect(page.getByRole("checkbox", { name: "Left knee, back view" })).toHaveAttribute("aria-checked", "true");
+      await page.getByRole("checkbox", { name: "Head, back view" }).click(); // toggles off again
+      await expect(page.getByRole("checkbox", { name: "Head, front view" })).toHaveAttribute("aria-checked", "false");
+      await page.getByRole("checkbox", { name: "Head, front view" }).press("Enter");
       await page.getByLabel("How long").selectOption("all_day");
       await page.getByRole("button", { name: "Change time" }).click();
       await expect(page.getByLabel("Date and time")).toBeVisible();
-      await page.screenshot({ path: `test-results/entry-${name}.png` });
+      await page.screenshot({ path: `test-results/entry-${name}.png`, fullPage: true });
       await page.getByRole("button", { name: "Add entry" }).click();
       await expect(page.getByText("Fake sore spot: severity 8/10, pain 4/10 (sharp), all day")).toBeVisible();
+      await expect(page.getByText("Left knee, Lower back, Head")).toBeVisible();
+      // Regions are kept when the entry is edited.
+      await page.getByRole("link", { name: "Edit" }).first().click();
+      await expect(page.getByRole("checkbox", { name: "Left knee, front view" })).toHaveAttribute("aria-checked", "true");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page).toHaveURL(/\/\?day=/);
+      await expect(page.getByText("Left knee, Lower back, Head")).toBeVisible();
 
       await page.reload();
       await expect(page).toHaveURL(/\/\?day=/);

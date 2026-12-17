@@ -1,6 +1,6 @@
 import { dayKey, dayRange, parseDay, shiftDay } from "./day";
 
-export type E = { id: string; at: Date; symptom: string; severity: number; pain: number; persistence: string; painCharacter?: string | null; note: string | null };
+export type E = { id: string; at: Date; symptom: string; severity: number; pain: number; persistence: string; painCharacter?: string | null; regions: string[]; note: string | null };
 export type M = { id: string; at: Date; name: string; dose: string; unit: string; kind: string; note: string | null };
 
 const MAX_DAYS = 366;

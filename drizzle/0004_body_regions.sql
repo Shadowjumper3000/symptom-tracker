@@ -1,0 +1,1 @@
+ALTER TABLE "symptom_entries" ADD COLUMN "regions" text[] DEFAULT ARRAY[]::text[] NOT NULL;

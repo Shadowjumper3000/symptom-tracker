@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import { createSymptom } from "./data-actions";
+import { BodyMap } from "./BodyMap";
 import { Collapsible } from "./Collapsible";
 import { SeverityScale } from "./SeverityScale";
 import { TimeField } from "./TimeField";
 
 export type SymptomOpt = { id: string; name: string; isPain: boolean };
-export type Init = { symptomId?: string; at?: string; day?: string; severity?: number; pain?: number; persistence?: string; painCharacter?: string | null; note?: string | null };
+export type Init = { symptomId?: string; at?: string; day?: string; severity?: number; pain?: number; persistence?: string; painCharacter?: string | null; regions?: string[]; note?: string | null };
 const LABEL: Record<string, string> = { brief: "Brief (minutes)", hours: "Hours", all_day: "All day", ongoing: "Ongoing" };
 
 export function EntryFields({ symptoms: initial, init, persistence, characters }: { symptoms: SymptomOpt[]; init: Init; persistence: readonly string[]; characters: readonly string[] }) {
@@ -58,6 +59,8 @@ export function EntryFields({ symptoms: initial, init, persistence, characters }
               <option value="">Not specified</option>
               {characters.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
             </select>
+            <p className="label">Where it hurts</p>
+            <BodyMap value={init.regions ?? []} />
           </>
         )}
         <label htmlFor="persistence">How long</label>

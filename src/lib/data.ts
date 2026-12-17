@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, medLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
 import { checkPassword } from "./password";
+import { REGION_IDS } from "./regions";
 
 // Every function takes the userId from the session, never from request data, and scopes each query by it.
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -13,7 +14,10 @@ const id = z.string().uuid();
 export const entrySchema = z.object({
   symptomId: id, occurredAt: when, severity: z.coerce.number().int().min(1).max(10), // the UI scale is 1-10
   pain: score.default(0), persistence: z.enum(PERSISTENCE).default("hours"),
-  painCharacter: z.enum(PAIN_CHARACTERS).or(z.literal("")).nullish().transform((s) => s || null), note,
+  painCharacter: z.enum(PAIN_CHARACTERS).or(z.literal("")).nullish().transform((s) => s || null),
+  // The form sends one comma-separated string; unknown ids are rejected, duplicates dropped.
+  regions: z.preprocess((v) => (typeof v === "string" ? v.split(",").filter(Boolean) : v ?? []), z.array(z.enum(REGION_IDS)).max(REGION_IDS.length)).transform((xs) => [...new Set(xs)]),
+  note,
 });
 // A checkbox sends "on" when ticked and nothing otherwise.
 export const symptomSchema = z.object({ name: text(80), isPain: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()) });
@@ -88,7 +92,7 @@ export const getEntry = async (db: Db, userId: string, entryId: string) =>
   (await db.select().from(symptomEntries).where(and(eq(symptomEntries.id, entryId), eq(symptomEntries.userId, userId))))[0];
 
 export const entriesBetween = (db: Db, userId: string, from: Date, to: Date) =>
-  db.select({ id: symptomEntries.id, at: symptomEntries.occurredAt, symptom: symptoms.name, severity: symptomEntries.severity, pain: symptomEntries.pain, persistence: symptomEntries.persistence, painCharacter: symptomEntries.painCharacter, note: symptomEntries.note })
+  db.select({ id: symptomEntries.id, at: symptomEntries.occurredAt, symptom: symptoms.name, severity: symptomEntries.severity, pain: symptomEntries.pain, persistence: symptomEntries.persistence, painCharacter: symptomEntries.painCharacter, regions: symptomEntries.regions, note: symptomEntries.note })
     .from(symptomEntries).innerJoin(symptoms, eq(symptoms.id, symptomEntries.symptomId))
     .where(and(eq(symptomEntries.userId, userId), gte(symptomEntries.occurredAt, from), lt(symptomEntries.occurredAt, to)))
     .orderBy(desc(symptomEntries.occurredAt));
