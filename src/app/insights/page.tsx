@@ -43,6 +43,9 @@ export default async function Insights({ searchParams }: { searchParams: Promise
         <a href={`/api/export/meds?${rangeQ}`}>Medications CSV</a>
         <a href={`/api/export/factors?${rangeQ}`}>Factors CSV</a>
         <a href={`/api/export/mood?${rangeQ}`}>Mood CSV</a>
+        <a href={`/api/export/measurements?${rangeQ}`}>Measurements CSV</a>
+        <a href={`/api/export/nutrition?${rangeQ}`}>Nutrition CSV</a>
+        <a href={`/api/export/journal?${rangeQ}`}>Journal CSV</a>
         <a href={`/report?${rangeQ}`}>Printable report</a>
         <a href="/account">Account and full export</a>
       </p>

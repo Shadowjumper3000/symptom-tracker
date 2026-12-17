@@ -58,6 +58,33 @@ export async function removeMoodLog(id: string, f: FormData) {
   await d.deleteMoodLog(db, uid, id);
   redirect(`/timeline?day=${dayOf(f.get("day"))}`);
 }
+export async function saveMeasurement(_: FormState, f: FormData): Promise<FormState> {
+  const { db, uid } = await ctx();
+  return done(await d.logMeasurement(db, uid, fields(f)), back(f));
+}
+export async function removeMeasurement(id: string, f: FormData) {
+  const { db, uid } = await ctx();
+  await d.deleteMeasurement(db, uid, id);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
+}
+export async function saveIntake(_: FormState, f: FormData): Promise<FormState> {
+  const { db, uid } = await ctx();
+  return done(await d.logIntake(db, uid, fields(f)), back(f));
+}
+export async function removeIntake(id: string, f: FormData) {
+  const { db, uid } = await ctx();
+  await d.deleteIntake(db, uid, id);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
+}
+export async function saveJournal(_: FormState, f: FormData): Promise<FormState> {
+  const { db, uid } = await ctx();
+  return done(await d.addJournal(db, uid, fields(f)), back(f));
+}
+export async function removeJournal(id: string, f: FormData) {
+  const { db, uid } = await ctx();
+  await d.deleteJournal(db, uid, id);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
+}
 export async function addSymptom(_: FormState, f: FormData): Promise<FormState> {
   const { db, uid } = await ctx();
   return done(await d.addSymptom(db, uid, fields(f)), "/symptoms");

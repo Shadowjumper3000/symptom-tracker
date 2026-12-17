@@ -13,6 +13,9 @@ const P: Record<string, string> = {
   expand: "M9 5l7 7-7 7",
   mood: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01",
   factor: "M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  measure: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z",
+  food: "M7 3v8a2 2 0 0 0 2 2v8M11 3v8M5 3v8M17 21V3c-2 2-3 5-3 8h3",
+  journal: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h6",
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
 };
 export function Icon({ name }: { name: keyof typeof P | string }) {

@@ -41,6 +41,21 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   await expect(page.getByText("Skipped lunch")).toBeVisible();
   await expect(page.getByText("Rainy")).toBeVisible();
 
+  await page.goto("/measurements/new");
+  await page.getByLabel("Type").selectOption("blood_pressure");
+  await page.getByLabel(/^Value/).fill("120");
+  await page.getByLabel(/^Bottom number/).fill("80");
+  await page.getByRole("button", { name: "Log measurement" }).click();
+  await expect(page.getByText("120/80 mmHg")).toBeVisible();
+  await page.goto("/nutrition/new");
+  await page.getByLabel("What").fill("Oatmeal");
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  await expect(page.getByText("Oatmeal")).toBeVisible();
+  await page.goto("/journal/new");
+  await page.getByLabel("Entry", { exact: true }).fill("Smoke journal text");
+  await page.getByRole("button", { name: "Save entry" }).click();
+  await expect(page.getByText("Smoke journal text")).toBeVisible();
+
   await page.goto("/insights");
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Smoke symptom" })).toBeVisible();

@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { entriesBetween, factorLogsBetween, medLogsBetween, moodLogsBetween } from "@/lib/data";
+import { entriesBetween, factorLogsBetween, intakeBetween, journalBetween, measurementsBetween, medLogsBetween, moodLogsBetween } from "@/lib/data";
 import { dayRange, parseDay, shiftDay, timeOf } from "@/lib/day";
 import { regionLabel } from "@/lib/regions";
 import { currentUser } from "@/lib/session";
-import { MOODS } from "@/lib/mood";
-import { removeEntry, removeFactorLog, removeMedLog, removeMoodLog } from "../data-actions";
+import { MEASURE_LABELS, MOODS } from "@/lib/mood";
+import { removeEntry, removeFactorLog, removeIntake, removeJournal, removeMeasurement, removeMedLog, removeMoodLog } from "../data-actions";
 import { Nav } from "../Nav";
 
 const avgSev = (es: { severity: number }[]) => Math.round((es.reduce((a, e) => a + e.severity, 0) / es.length) * 10) / 10;
@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const day = parseDay((await searchParams).day);
   const [from, to] = dayRange(day);
   const db = await getDb();
-  const [entries, logs, facs, moods] = await Promise.all([entriesBetween(db, user.id, from, to), medLogsBetween(db, user.id, from, to), factorLogsBetween(db, user.id, from, to), moodLogsBetween(db, user.id, from, to)]);
+  const [entries, logs, facs, moods, meas, intakes, notes] = await Promise.all([entriesBetween(db, user.id, from, to), medLogsBetween(db, user.id, from, to), factorLogsBetween(db, user.id, from, to), moodLogsBetween(db, user.id, from, to), measurementsBetween(db, user.id, from, to), intakeBetween(db, user.id, from, to), journalBetween(db, user.id, from, to)]);
   const pretty = from.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <>
@@ -85,6 +85,43 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <li key={f.id} className="row">
             <span><strong>{timeOf(f.at)} {f.name}</strong> <span className="hint">({f.group})</span></span>
             <form action={removeFactorLog.bind(null, f.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit" aria-label={`Delete ${f.name}`}>Delete</button></form>
+          </li>
+        ))}
+      </ul>
+      </section>
+      <section className="card day-card">
+      <h2>Measurements</h2>
+      {meas.length === 0 && <p className="hint">Nothing logged. <a href={`/measurements/new?day=${day}`}>Add measurement</a></p>}
+      <ul className="items">
+        {meas.map((m) => (
+          <li key={m.id}>
+            <strong>{timeOf(m.at)} {m.label ?? MEASURE_LABELS[m.kind]}</strong>: {m.value}{m.value2 != null ? `/${m.value2}` : ""} {m.unit}
+            <div className="row"><form action={removeMeasurement.bind(null, m.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form></div>
+          </li>
+        ))}
+      </ul>
+      </section>
+      <section className="card day-card">
+      <h2>Nutrition and fluids</h2>
+      {intakes.length === 0 && <p className="hint">Nothing logged. <a href={`/nutrition/new?day=${day}`}>Add meal or drink</a></p>}
+      <ul className="items">
+        {intakes.map((n) => (
+          <li key={n.id}>
+            <strong>{timeOf(n.at)} {n.name}</strong> <span className="hint">({n.kind}{n.amountMl ? `, ${n.amountMl} ml` : ""})</span>
+            <div className="row"><form action={removeIntake.bind(null, n.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form></div>
+          </li>
+        ))}
+      </ul>
+      </section>
+      <section className="card day-card">
+      <h2>Journal</h2>
+      {notes.length === 0 && <p className="hint">Nothing logged. <a href={`/journal/new?day=${day}`}>Write a note</a></p>}
+      <ul className="items">
+        {notes.map((j) => (
+          <li key={j.id}>
+            <strong>{timeOf(j.at)}</strong>
+            <p>{j.body}</p>
+            <div className="row"><form action={removeJournal.bind(null, j.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form></div>
           </li>
         ))}
       </ul>

@@ -93,7 +93,7 @@ svg.icon { flex: none; }
 .tiles { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
 @media (min-width: 768px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 .tile { position: relative; border-radius: var(--radius); box-shadow: var(--shadow); background: var(--tint-green); }
-.tile.t-orange { background: var(--tint-orange); } .tile.t-violet { background: var(--tint-violet); } .tile.t-pink { background: var(--tint-pink); } .tile.t-blue { background: var(--tint-blue); } .tile.t-yellow { background: var(--tint-yellow); }
+.tile.t-green { background: var(--tint-green); } .tile.t-orange { background: var(--tint-orange); } .tile.t-violet { background: var(--tint-violet); } .tile.t-pink { background: var(--tint-pink); } .tile.t-blue { background: var(--tint-blue); } .tile.t-yellow { background: var(--tint-yellow); }
 .tile-link { display: flex; flex-direction: column; gap: 0.25rem; min-height: 9.5rem; padding: 1rem; color: var(--fg); text-decoration: none; border-radius: var(--radius); }
 .tile-link .hint { font-size: 0.85rem; }
 .tile-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: 0.5rem; color: var(--accent); background: var(--card); border-radius: 14px; }
