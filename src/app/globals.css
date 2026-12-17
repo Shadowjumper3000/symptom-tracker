@@ -22,3 +22,7 @@ ul.items li { border: 2px solid var(--line); border-radius: 8px; padding: 0.5rem
 .row form { margin: 0; }
 button.secondary { background: #fff; color: var(--accent); border: 2px solid var(--accent); }
 button.danger { background: var(--err); }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 0.4rem; text-align: left; }
+.scroll { overflow-x: auto; }
+@media print { .noprint, nav { display: none; } body { font-size: 11pt; } main { max-width: none; padding: 0; } }

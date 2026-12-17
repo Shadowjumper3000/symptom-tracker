@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import * as d from "@/lib/data";
-import { currentUser } from "@/lib/session";
+import { rateLimit } from "@/lib/ratelimit";
+import { currentUser, destroySession } from "@/lib/session";
 import type { FormState } from "./actions";
 
 async function ctx() {
@@ -60,4 +61,14 @@ export async function relogMed(id: string, dose: string) {
   const { db, uid } = await ctx();
   await d.logMed(db, uid, { medicationId: id, takenAt: new Date(), dose });
   redirect("/");
+}
+
+export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormState> {
+  const { db, uid } = await ctx();
+  const wait = rateLimit(`delete:${uid}`, 5, 15 * 60_000);
+  if (wait) return { error: `Too many attempts. Try again in ${wait} seconds.` };
+  const r = await d.deleteAccount(db, uid, f.get("password"));
+  if (!r.ok) return { error: r.error };
+  await destroySession(); // session row is already gone by cascade; this clears the cookie
+  redirect("/login");
 }
