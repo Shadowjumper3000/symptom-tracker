@@ -25,6 +25,25 @@ describe("symptoms and entries", () => {
     expect((await d.listSymptoms(db, a)).some((s) => s.name === "Tinnitus")).toBe(true);
     expect((await d.listSymptoms(db, b)).some((s) => s.name === "Tinnitus")).toBe(false);
   });
+  it("de-duplicates symptoms case-insensitively and flags pain symptoms", async () => {
+    const first = await d.addSymptom(db, a, { name: "Jaw ache", isPain: "on" });
+    expect(first.ok && first.value.isPain).toBe(true);
+    const again = await d.addSymptom(db, a, { name: "  jaw ACHE " });
+    expect(again.ok && again.value.id).toBe(first.ok && first.value.id);
+    const preset = await d.addSymptom(db, a, { name: "headache" });
+    expect(preset.ok && preset.value.isPain).toBe(true); // returns the pain preset, not a new row
+    expect((await d.listSymptoms(db, a)).filter((s) => s.name.toLowerCase() === "headache")).toHaveLength(1);
+    const other = await d.addSymptom(db, b, { name: "jaw ache" }); // another user may reuse the name
+    expect(other.ok && other.value.id).not.toBe(first.ok && first.value.id);
+    expect((await d.listSymptoms(db, b)).filter((s) => s.name === "jaw ache")).toHaveLength(1);
+    const arch = await d.addSymptom(db, a, { name: "Old one" });
+    if (arch.ok) await d.archiveSymptom(db, a, arch.value.id, true);
+    const back = await d.addSymptom(db, a, { name: "old ONE" });
+    expect(back.ok && back.value.id).toBe(arch.ok && arch.value.id);
+    expect((await d.listSymptoms(db, a)).some((s) => s.name === "Old one")).toBe(true); // restored
+    const [x] = (await d.listSymptoms(db, a)).filter((s) => s.name === "Jaw ache");
+    expect((await d.renameSymptom(db, a, x.id, { name: "HEADACHE" })).ok).toBe(false);
+  });
   it("adds, edits, deletes entries", async () => {
     const [head] = await d.listSymptoms(db, a);
     expect((await d.addEntry(db, a, entry(head.id))).ok).toBe(true);
@@ -34,6 +53,14 @@ describe("symptoms and entries", () => {
     expect((await d.getEntry(db, a, e.id))?.severity).toBe(9);
     expect((await d.deleteEntry(db, a, e.id)).ok).toBe(true);
     expect(await d.entriesBetween(db, a, ...day("2026-12-01"))).toHaveLength(0);
+  });
+  it("stores pain character, defaults optional fields, rejects bad character", async () => {
+    const [s] = await d.listSymptoms(db, a);
+    expect((await d.addEntry(db, a, { symptomId: s.id, occurredAt: "2026-12-05T10:00:00Z", severity: "4", painCharacter: "sharp" })).ok).toBe(true);
+    const [e] = await d.entriesBetween(db, a, ...day("2026-12-05"));
+    expect([e.pain, e.persistence, e.painCharacter]).toEqual([0, "hours", "sharp"]);
+    expect((await d.addEntry(db, a, entry(s.id, { painCharacter: "wobbly" }))).ok).toBe(false);
+    expect((await d.addEntry(db, a, entry(s.id, { severity: 0 }))).ok).toBe(false);
   });
   it("rejects out-of-range, bad enum and bad dates", async () => {
     const [s] = await d.listSymptoms(db, a);
@@ -46,7 +73,7 @@ describe("symptoms and entries", () => {
     const [e] = await d.entriesBetween(db, a, ...day("2026-12-01"));
     expect(await d.entriesBetween(db, b, ...day("2026-12-01"))).toHaveLength(0);
     expect(await d.getEntry(db, b, e.id)).toBeUndefined();
-    expect((await d.updateEntry(db, b, e.id, entry(s.id, { severity: 0 }))).ok).toBe(false);
+    expect((await d.updateEntry(db, b, e.id, entry(s.id, { severity: 6 }))).ok).toBe(false);
     expect((await d.deleteEntry(db, b, e.id)).ok).toBe(false);
     expect((await d.getEntry(db, a, e.id))?.severity).toBe(5);
     const [mine] = await db.select().from(schema.symptoms).where((await import("drizzle-orm")).eq(schema.symptoms.name, "Tinnitus"));

@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, timestamp, integer, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, uuid, text, timestamp, integer, index, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -14,6 +15,7 @@ export const sessions = pgTable("sessions", {
 });
 
 export const PERSISTENCE = ["brief", "hours", "all_day", "ongoing"] as const;
+export const PAIN_CHARACTERS = ["aching", "burning", "sharp", "stabbing", "throbbing", "dull", "cramping", "tingling"] as const;
 export const MED_KINDS = ["medication", "supplement"] as const;
 
 // userId null = system preset, visible to everyone and not editable.
@@ -21,8 +23,9 @@ export const symptoms = pgTable("symptoms", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  isPain: boolean("is_pain").notNull().default(false), // pain-type symptoms get the pain details and body map
   archivedAt: timestamp("archived_at", { withTimezone: true }),
-});
+}, (t) => [uniqueIndex("symptoms_user_name").on(t.userId, sql`lower(${t.name})`)]); // case-insensitive per user
 
 export const symptomEntries = pgTable("symptom_entries", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -32,6 +35,7 @@ export const symptomEntries = pgTable("symptom_entries", {
   severity: integer("severity").notNull(),
   pain: integer("pain").notNull(),
   persistence: text("persistence", { enum: PERSISTENCE }).notNull(),
+  painCharacter: text("pain_character", { enum: PAIN_CHARACTERS }),
   note: text("note"),
 }, (t) => [index("entries_user_time").on(t.userId, t.occurredAt)]);
 

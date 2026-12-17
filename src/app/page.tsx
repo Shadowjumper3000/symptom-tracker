@@ -28,7 +28,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       <ul className="items">
         {entries.map((e) => (
           <li key={e.id}>
-            <strong>{timeOf(e.at)} {e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10, {e.persistence.replace("_", " ")}
+            <strong>{timeOf(e.at)} {e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10{e.painCharacter ? ` (${e.painCharacter})` : ""}, {e.persistence.replace("_", " ")}
             {e.note && <p>{e.note}</p>}
             <div className="row">
               <a href={`/entry/${e.id}`}>Edit</a>

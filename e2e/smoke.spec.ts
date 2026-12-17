@@ -17,8 +17,7 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
 
   await page.goto("/entry/new");
   await page.getByLabel("Symptom").selectOption({ label: "Smoke symptom" });
-  await page.getByLabel(/Severity/).fill("7");
-  await page.getByLabel(/Pain/).fill("3");
+  await page.getByRole("radio", { name: "7", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Add entry" }).click();
   await expect(page.getByText("Smoke symptom: severity 7/10")).toBeVisible();
 
@@ -37,7 +36,7 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   const csv = await page.request.get("/api/export/entries");
   expect(csv.status()).toBe(200);
   expect(csv.headers()["content-disposition"]).toContain("attachment");
-  expect(await csv.text()).toContain('"Smoke symptom","7","3"');
+  expect(await csv.text()).toContain('"Smoke symptom","7","0"');
 
   // PWA basics
   expect((await page.request.get("/manifest.webmanifest")).status()).toBe(200);
