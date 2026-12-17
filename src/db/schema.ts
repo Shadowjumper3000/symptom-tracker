@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, integer, index } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -12,3 +12,44 @@ export const sessions = pgTable("sessions", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+
+export const PERSISTENCE = ["brief", "hours", "all_day", "ongoing"] as const;
+export const MED_KINDS = ["medication", "supplement"] as const;
+
+// userId null = system preset, visible to everyone and not editable.
+export const symptoms = pgTable("symptoms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+
+export const symptomEntries = pgTable("symptom_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  symptomId: uuid("symptom_id").notNull().references(() => symptoms.id),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  severity: integer("severity").notNull(),
+  pain: integer("pain").notNull(),
+  persistence: text("persistence", { enum: PERSISTENCE }).notNull(),
+  note: text("note"),
+}, (t) => [index("entries_user_time").on(t.userId, t.occurredAt)]);
+
+export const medications = pgTable("medications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  dose: text("dose").notNull(), // default dose, free text number
+  unit: text("unit").notNull(),
+  kind: text("kind", { enum: MED_KINDS }).notNull(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+
+export const medLogs = pgTable("med_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  medicationId: uuid("medication_id").notNull().references(() => medications.id),
+  takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
+  dose: text("dose").notNull(),
+  note: text("note"),
+}, (t) => [index("medlogs_user_time").on(t.userId, t.takenAt)]);

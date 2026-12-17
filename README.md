@@ -2,7 +2,7 @@
 
 Self-hosted symptom, medication and supplement tracker (installable web app) with charts and exports for doctors.
 
-Status: MVP in progress, see issue #1. Done so far: scaffold, accounts and login.
+Status: MVP in progress, see issue #1. Done so far: scaffold, accounts and login, symptoms, timeline, medications and supplements.
 
 This repo is public: never commit health data, `.env` files or credentials.
 
@@ -30,3 +30,11 @@ Checks: `npm run lint && npm run typecheck && npm test` (tests use an in-process
 6. Headers set in `src/middleware.ts`: CSP with per-request nonce, HSTS, X-Frame-Options, Referrer-Policy, nosniff, Permissions-Policy.
 7. Password reset: no email flow. An admin resets it, which also revokes all sessions:
    `DATABASE_URL=... npm run admin:reset-password -- user@example.com 'new long password'`
+
+## Data
+
+1. Symptoms: 20 seeded presets plus your own (rename, archive). Archived symptoms stay on old entries.
+2. Timeline: one day at a time, Prev/Next to scroll back. Entries have severity 0-10, pain 0-10, duration (brief, hours, all day, ongoing) and an optional note.
+3. Medications and supplements: save once, then "Log taken now" re-logs the usual dose in one tap.
+4. Every query is scoped to the signed-in user; tests prove a second user cannot read or change another's rows.
+5. Days and times use the server timezone: set `TZ` on the app container (for example `TZ=Europe/Berlin`).
