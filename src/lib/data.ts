@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, gte, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { MED_KINDS, PERSISTENCE, medLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
+import { MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, medLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
 import { checkPassword } from "./password";
 
 // Every function takes the userId from the session, never from request data, and scopes each query by it.
@@ -11,9 +11,12 @@ const score = z.coerce.number().int().min(0).max(10);
 const id = z.string().uuid();
 
 export const entrySchema = z.object({
-  symptomId: id, occurredAt: when, severity: score, pain: score, persistence: z.enum(PERSISTENCE), note,
+  symptomId: id, occurredAt: when, severity: z.coerce.number().int().min(1).max(10), // the UI scale is 1-10
+  pain: score.default(0), persistence: z.enum(PERSISTENCE).default("hours"),
+  painCharacter: z.enum(PAIN_CHARACTERS).or(z.literal("")).nullish().transform((s) => s || null), note,
 });
-export const symptomSchema = z.object({ name: text(80) });
+// A checkbox sends "on" when ticked and nothing otherwise.
+export const symptomSchema = z.object({ name: text(80), isPain: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()) });
 export const medSchema = z.object({
   name: text(80), dose: text(20).regex(/^\d+(\.\d+)?$/, "Dose must be a number"), unit: text(20), kind: z.enum(MED_KINDS),
 });
@@ -29,15 +32,24 @@ export const listSymptoms = (db: Db, userId: string, archived = false) =>
     .where(and(or(isNull(symptoms.userId), eq(symptoms.userId, userId)), archived ? undefined : isNull(symptoms.archivedAt)))
     .orderBy(asc(symptoms.name));
 
-export async function addSymptom(db: Db, userId: string, raw: unknown): Promise<Res> {
+const sameName = (name: string) => sql`lower(${symptoms.name}) = ${name.toLowerCase()}`;
+/** Creates a symptom, or returns the preset or own symptom with the same name (case-insensitive; an archived own one is restored). */
+export async function addSymptom(db: Db, userId: string, raw: unknown): Promise<Res<{ id: string; name: string; isPain: boolean }>> {
   const p = symptomSchema.safeParse(raw);
   if (!p.success) return fail(p.error);
-  await db.insert(symptoms).values({ userId, name: p.data.name });
-  return { ok: true, value: undefined };
+  const [dup] = await db.select().from(symptoms).where(and(sameName(p.data.name), or(isNull(symptoms.userId), eq(symptoms.userId, userId))));
+  if (dup) {
+    if (dup.archivedAt && dup.userId === userId) await db.update(symptoms).set({ archivedAt: null }).where(eq(symptoms.id, dup.id));
+    return { ok: true, value: { id: dup.id, name: dup.name, isPain: dup.isPain } };
+  }
+  const [s] = await db.insert(symptoms).values({ userId, name: p.data.name, isPain: p.data.isPain }).returning();
+  return { ok: true, value: { id: s.id, name: s.name, isPain: s.isPain } };
 }
 export async function renameSymptom(db: Db, userId: string, symptomId: string, raw: unknown): Promise<Res> {
-  const p = symptomSchema.safeParse(raw);
+  const p = symptomSchema.pick({ name: true }).safeParse(raw);
   if (!p.success) return fail(p.error);
+  const [dup] = await db.select({ id: symptoms.id }).from(symptoms).where(and(sameName(p.data.name), or(isNull(symptoms.userId), eq(symptoms.userId, userId))));
+  if (dup && dup.id !== symptomId) return { ok: false, error: "A symptom with that name already exists." };
   const r = await db.update(symptoms).set({ name: p.data.name }).where(and(eq(symptoms.id, symptomId), eq(symptoms.userId, userId))).returning({ id: symptoms.id });
   return r.length ? { ok: true, value: undefined } : NOT_FOUND;
 }
@@ -76,7 +88,7 @@ export const getEntry = async (db: Db, userId: string, entryId: string) =>
   (await db.select().from(symptomEntries).where(and(eq(symptomEntries.id, entryId), eq(symptomEntries.userId, userId))))[0];
 
 export const entriesBetween = (db: Db, userId: string, from: Date, to: Date) =>
-  db.select({ id: symptomEntries.id, at: symptomEntries.occurredAt, symptom: symptoms.name, severity: symptomEntries.severity, pain: symptomEntries.pain, persistence: symptomEntries.persistence, note: symptomEntries.note })
+  db.select({ id: symptomEntries.id, at: symptomEntries.occurredAt, symptom: symptoms.name, severity: symptomEntries.severity, pain: symptomEntries.pain, persistence: symptomEntries.persistence, painCharacter: symptomEntries.painCharacter, note: symptomEntries.note })
     .from(symptomEntries).innerJoin(symptoms, eq(symptoms.id, symptomEntries.symptomId))
     .where(and(eq(symptomEntries.userId, userId), gte(symptomEntries.occurredAt, from), lt(symptomEntries.occurredAt, to)))
     .orderBy(desc(symptomEntries.occurredAt));

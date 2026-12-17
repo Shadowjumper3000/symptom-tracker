@@ -19,6 +19,7 @@ export default async function Symptoms() {
       <Form action={addSymptom} submit="Add symptom">
         <label htmlFor="name">Name</label>
         <input id="name" name="name" maxLength={80} required />
+        <label className="check"><input type="checkbox" name="isPain" /> This is a pain symptom</label>
       </Form>
       <h2>Your symptoms</h2>
       {mine.length === 0 && <p className="hint">None yet.</p>}
@@ -26,13 +27,14 @@ export default async function Symptoms() {
         {mine.map((s) => (
           <li key={s.id}>
             {s.archivedAt ? (
-              <div className="row"><span>{s.name} (archived)</span>
+              <div className="row"><span>{s.name}{s.isPain ? " (pain)" : ""} (archived)</span>
                 <form action={archiveSymptom.bind(null, s.id, false)}><button className="secondary" type="submit">Restore</button></form></div>
             ) : (
               <>
                 <Form action={renameSymptom.bind(null, s.id)} submit="Rename">
                   <label htmlFor={`n${s.id}`}>Name</label>
                   <input id={`n${s.id}`} name="name" maxLength={80} defaultValue={s.name} required />
+                  {s.isPain && <p className="hint">Pain symptom</p>}
                 </Form>
                 <form action={archiveSymptom.bind(null, s.id, true)}><button className="secondary" type="submit">Archive</button></form>
               </>

@@ -12,7 +12,7 @@ async function ctx() {
   return { db: await getDb(), uid: user.id };
 }
 const fields = (f: FormData) => Object.fromEntries([...f].filter(([, v]) => typeof v === "string"));
-const done = (r: d.Res, to: string): FormState => { if (!r.ok) return { error: r.error }; redirect(to); };
+const done = (r: d.Res<unknown>, to: string): FormState => { if (!r.ok) return { error: r.error }; redirect(to); };
 const dayOf = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "");
 const back = (f: FormData) => `/?day=${dayOf(f.get("occurredAt") ?? f.get("takenAt"))}`;
 
@@ -37,6 +37,12 @@ export async function removeMedLog(id: string, f: FormData) {
 export async function addSymptom(_: FormState, f: FormData): Promise<FormState> {
   const { db, uid } = await ctx();
   return done(await d.addSymptom(db, uid, fields(f)), "/symptoms");
+}
+/** Inline "new symptom" in the entry form: returns the symptom (new or the existing one with that name) for the client to select. */
+export async function createSymptom(name: string, isPain: boolean) {
+  const { db, uid } = await ctx();
+  const r = await d.addSymptom(db, uid, { name, isPain });
+  return r.ok ? { symptom: r.value } : { error: r.error };
 }
 export async function renameSymptom(id: string, _: FormState, f: FormData): Promise<FormState> {
   const { db, uid } = await ctx();
