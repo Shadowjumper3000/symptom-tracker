@@ -19,3 +19,4 @@ export async function getDb(): Promise<Db> {
   return db;
 }
 export { schema };
+export * from "./schema";

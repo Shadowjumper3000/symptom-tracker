@@ -1,15 +1,56 @@
 import { redirect } from "next/navigation";
+import { getDb } from "@/db";
+import { entriesBetween, medLogsBetween } from "@/lib/data";
+import { dayRange, parseDay, shiftDay, timeOf } from "@/lib/day";
 import { currentUser } from "@/lib/session";
-import { logout } from "./actions";
+import { removeEntry, removeMedLog } from "./data-actions";
+import { Nav } from "./Nav";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
+  const day = parseDay((await searchParams).day);
+  const [from, to] = dayRange(day);
+  const db = await getDb();
+  const [entries, logs] = await Promise.all([entriesBetween(db, user.id, from, to), medLogsBetween(db, user.id, from, to)]);
+  const pretty = from.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <>
-      <h1>Symptom Tracker</h1>
-      <p>Signed in as {user.email}.</p>
-      <form action={logout}><button className="link" type="submit">Log out</button></form>
+      <Nav email={user.email} />
+      <div className="day">
+        <a href={`/?day=${shiftDay(day, -1)}`} aria-label="Previous day">&larr; Prev</a>
+        <h1>{pretty}</h1>
+        <a href={`/?day=${shiftDay(day, 1)}`} aria-label="Next day">Next &rarr;</a>
+      </div>
+      <p><a href={`/entry/new?day=${day}`}><button type="button">Add symptom entry</button></a></p>
+      <h2>Symptoms</h2>
+      {entries.length === 0 && <p className="hint">Nothing logged.</p>}
+      <ul className="items">
+        {entries.map((e) => (
+          <li key={e.id}>
+            <strong>{timeOf(e.at)} {e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10, {e.persistence.replace("_", " ")}
+            {e.note && <p>{e.note}</p>}
+            <div className="row">
+              <a href={`/entry/${e.id}`}>Edit</a>
+              <form action={removeEntry.bind(null, e.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <h2>Medications and supplements</h2>
+      {logs.length === 0 && <p className="hint">Nothing logged.</p>}
+      <ul className="items">
+        {logs.map((l) => (
+          <li key={l.id}>
+            <strong>{timeOf(l.at)} {l.name}</strong>: {l.dose} {l.unit} ({l.kind})
+            {l.note && <p>{l.note}</p>}
+            <div className="row">
+              <a href={`/meds/log/${l.id}`}>Edit</a>
+              <form action={removeMedLog.bind(null, l.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
+            </div>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
