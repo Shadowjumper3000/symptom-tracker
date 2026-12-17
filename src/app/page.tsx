@@ -1,55 +1,36 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { entriesBetween, medLogsBetween } from "@/lib/data";
-import { dayRange, parseDay, shiftDay, timeOf } from "@/lib/day";
-import { regionLabel } from "@/lib/regions";
+import { lastLogged } from "@/lib/data";
 import { currentUser } from "@/lib/session";
-import { removeEntry, removeMedLog } from "./data-actions";
+import { Icon } from "./Icons";
 import { Nav } from "./Nav";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
+const ago = (d: Date) => {
+  const h = Math.floor((Date.now() - +d) / 36e5);
+  return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+};
+
+export default async function Today() {
   const user = await currentUser();
   if (!user) redirect("/login");
-  const day = parseDay((await searchParams).day);
-  const [from, to] = dayRange(day);
-  const db = await getDb();
-  const [entries, logs] = await Promise.all([entriesBetween(db, user.id, from, to), medLogsBetween(db, user.id, from, to)]);
-  const pretty = from.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const { entry, med } = await lastLogged(await getDb(), user.id);
+  const tiles = [
+    { href: "/entry/new", icon: "symptom", tone: "t-orange", title: "Symptoms", sub: entry ? `${entry.name} · ${ago(entry.at)}` : "How do you feel?" },
+    { href: "/meds", icon: "med", tone: "t-violet", title: "Medications", sub: med ? `${med.name} · ${ago(med.at)}` : "Nothing logged yet" },
+  ];
   return (
     <>
-      <Nav email={user.email} />
-      <div className="day">
-        <a href={`/?day=${shiftDay(day, -1)}`} aria-label="Previous day">&larr; Prev</a>
-        <h1>{pretty}</h1>
-        <a href={`/?day=${shiftDay(day, 1)}`} aria-label="Next day">Next &rarr;</a>
-      </div>
-      <p><a className="btn" href={`/entry/new?day=${day}`}>Add symptom entry</a></p>
-      <h2>Symptoms</h2>
-      {entries.length === 0 && <p className="hint">Nothing logged.</p>}
-      <ul className="items">
-        {entries.map((e) => (
-          <li key={e.id}>
-            <strong>{timeOf(e.at)} {e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10{e.painCharacter ? ` (${e.painCharacter})` : ""}, {e.persistence.replace("_", " ")}
-            {e.regions.length > 0 && <p className="hint">{e.regions.map(regionLabel).join(", ")}</p>}
-            {e.note && <p>{e.note}</p>}
-            <div className="row">
-              <a href={`/entry/${e.id}`}>Edit</a>
-              <form action={removeEntry.bind(null, e.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <h2>Medications and supplements</h2>
-      {logs.length === 0 && <p className="hint">Nothing logged.</p>}
-      <ul className="items">
-        {logs.map((l) => (
-          <li key={l.id}>
-            <strong>{timeOf(l.at)} {l.name}</strong>: {l.dose} {l.unit} ({l.kind})
-            {l.note && <p>{l.note}</p>}
-            <div className="row">
-              <a href={`/meds/log/${l.id}`}>Edit</a>
-              <form action={removeMedLog.bind(null, l.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
-            </div>
+      <Nav />
+      <h1 className="accent">Check-In</h1>
+      <ul className="tiles">
+        {tiles.map((t) => (
+          <li key={t.href} className={`tile ${t.tone}`}>
+            <a className="tile-link" href={t.href}>
+              <span className="tile-icon"><Icon name={t.icon} /></span>
+              <strong>{t.title}</strong>
+              <span className="hint">{t.sub}</span>
+            </a>
+            <a className="tile-add" href={t.href} aria-label={`Add ${t.title.toLowerCase()}`}><Icon name="plus" /></a>
           </li>
         ))}
       </ul>

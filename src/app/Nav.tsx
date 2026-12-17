@@ -1,14 +1,16 @@
 import Link from "next/link";
-import { logout } from "./actions";
+import { Icon } from "./Icons";
 
-export function Nav({ email }: { email: string }) {
+const TABS = [["/", "Today", "today"], ["/timeline", "Timeline", "timeline"], ["/insights", "Insights", "insights"], ["/more", "More", "more"]] as const;
+
+// The phone puts the add button between the 2nd and 3rd tab; the desktop side bar puts it on top.
+export function Nav({ email: _email }: { email?: string }) {
   return (
     <nav aria-label="Main">
-      <Link href="/">Timeline</Link>
-      <a href="/meds">Medications</a>
-      <a href="/symptoms">Symptoms</a>
-      <Link href="/insights">Insights</Link>
-      <form action={logout}><button className="link" type="submit" title={email}>Log out</button></form>
+      <Link className="fab" href="/entry/new" aria-label="New entry"><Icon name="plus" /><span className="fab-text">New entry</span></Link>
+      {TABS.map(([href, label, icon]) => (
+        <Link key={href} className="tab" href={href}><Icon name={icon} /><span>{label}</span></Link>
+      ))}
     </nav>
   );
 }

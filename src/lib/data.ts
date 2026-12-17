@@ -165,3 +165,12 @@ export async function deleteAccount(db: Db, userId: string, password: unknown): 
   await db.delete(users).where(eq(users.id, userId));
   return { ok: true, value: undefined };
 }
+
+/** Newest symptom entry and medication log, for the Today tiles. */
+export async function lastLogged(db: Db, userId: string) {
+  const [e] = await db.select({ at: symptomEntries.occurredAt, name: symptoms.name }).from(symptomEntries).innerJoin(symptoms, eq(symptoms.id, symptomEntries.symptomId))
+    .where(eq(symptomEntries.userId, userId)).orderBy(desc(symptomEntries.occurredAt)).limit(1);
+  const [m] = await db.select({ at: medLogs.takenAt, name: medications.name }).from(medLogs).innerJoin(medications, eq(medications.id, medLogs.medicationId))
+    .where(eq(medLogs.userId, userId)).orderBy(desc(medLogs.takenAt)).limit(1);
+  return { entry: e, med: m };
+}

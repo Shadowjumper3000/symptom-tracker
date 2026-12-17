@@ -56,7 +56,27 @@ test("session survives a reload and a new page load", async ({ page }) => {
   await expect(page).toHaveURL("/");
   await page.reload();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: "Add symptom entry" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check-In" })).toBeVisible();
   await page.goto("/insights");
   await expect(page).toHaveURL(/\/insights/);
 });
+
+for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 800 }]] as const) {
+  test(`shell: four destinations and add button (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/register");
+    await page.getByLabel("Email").fill(`shell-${name}-${Date.now()}@example.com`);
+    await page.getByLabel("Password").fill("shell test password 123");
+    await page.getByRole("button", { name: "Create account" }).click();
+    const nav = page.getByRole("navigation", { name: "Main" });
+    for (const t of ["Today", "Timeline", "Insights", "More"]) await expect(nav.getByRole("link", { name: t })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "New entry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Medications/ }).first()).toBeVisible();
+    await nav.getByRole("link", { name: "More" }).click();
+    await expect(page.getByRole("link", { name: "Account, data and delete" })).toBeVisible();
+    await nav.getByRole("link", { name: "Timeline" }).click();
+    await expect(page).toHaveURL(/\/timeline/);
+    await nav.getByRole("link", { name: "New entry" }).click();
+    await expect(page).toHaveURL(/\/entry\/new/);
+  });
+}
