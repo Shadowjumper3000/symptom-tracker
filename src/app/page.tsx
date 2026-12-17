@@ -22,7 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <h1>{pretty}</h1>
         <a href={`/?day=${shiftDay(day, 1)}`} aria-label="Next day">Next &rarr;</a>
       </div>
-      <p><a href={`/entry/new?day=${day}`}><button type="button">Add symptom entry</button></a></p>
+      <p><a className="btn" href={`/entry/new?day=${day}`}>Add symptom entry</a></p>
       <h2>Symptoms</h2>
       {entries.length === 0 && <p className="hint">Nothing logged.</p>}
       <ul className="items">

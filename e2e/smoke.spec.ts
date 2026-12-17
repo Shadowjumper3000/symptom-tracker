@@ -48,3 +48,16 @@ test("anonymous export is refused", async ({ request }) => {
   const r = await request.get("/api/export/json", { maxRedirects: 0 });
   expect([307, 401]).toContain(r.status());
 });
+
+test("session survives a reload and a new page load", async ({ page }) => {
+  await page.goto("/register");
+  await page.getByLabel("Email").fill(`session-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("session test password 123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL("/");
+  await page.reload();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Add symptom entry" })).toBeVisible();
+  await page.goto("/insights");
+  await expect(page).toHaveURL(/\/insights/);
+});
