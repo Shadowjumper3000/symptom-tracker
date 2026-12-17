@@ -2,7 +2,7 @@
 
 Self-hosted symptom, medication and supplement tracker (installable web app) with charts and exports for doctors.
 
-Status: MVP in progress, see issue #1. Done so far: scaffold, accounts and login, symptoms, timeline, medications and supplements, insights, exports.
+Installable web app (PWA) for phone and desktop. Deploy on a NAS: [docs/deploy.md](docs/deploy.md).
 
 This repo is public: never commit health data, `.env` files or credentials.
 
@@ -46,3 +46,11 @@ Checks: `npm run lint && npm run typecheck && npm test` (tests use an in-process
 3. `/report`: one-page printable report for a range. Use the browser's "Print or save as PDF" (no PDF library).
 4. `/account`: full JSON export of your data, and delete-my-account (password required; removes all rows owned by the user).
 5. Export routes need a session and are rate limited (30 per minute per user).
+
+## Install on a phone or desktop
+
+Open the site over HTTPS in Chrome, Edge or Safari and choose "Install app" / "Add to Home Screen". The service worker only caches static assets and an offline page; no health data is stored on the device cache, and logging needs a connection.
+
+## End-to-end test
+
+`npx playwright install chromium && npm run e2e` (needs `DATABASE_URL` pointing at an empty Postgres; CI uses a service container). It registers, adds a symptom and a medication, views the charts and downloads a CSV.

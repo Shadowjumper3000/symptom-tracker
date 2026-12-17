@@ -9,3 +9,5 @@ node_modules/
 /data/
 !drizzle/*.sql
 *.tsbuildinfo
+test-results/
+playwright-report/

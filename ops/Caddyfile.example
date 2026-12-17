@@ -1,0 +1,7 @@
+# Replace the hostname. Caddy gets and renews the HTTPS certificate automatically
+# (ports 80 and 443 must reach this machine, DNS must point at it).
+symptoms.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+	# Security headers (CSP, HSTS, ...) are set by the app itself.
+}
