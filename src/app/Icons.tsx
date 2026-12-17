@@ -9,6 +9,8 @@ const P: Record<string, string> = {
   med: "M8 3h8a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM5 12h14",
   export: "M12 3v12m0 0l-4-4m4 4l4-4M4 21h16",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  collapse: "M15 5l-7 7 7 7",
+  expand: "M9 5l7 7-7 7",
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
 };
 export function Icon({ name }: { name: keyof typeof P | string }) {

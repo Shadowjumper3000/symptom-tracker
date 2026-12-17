@@ -17,6 +17,7 @@ export function EntryFields({ symptoms: initial, init, persistence, characters }
   const [name, setName] = useState("");
   const [isPain, setIsPain] = useState(false);
   const [err, setErr] = useState("");
+  const [pain, setPain] = useState(init.pain ?? 0);
   const current = symptoms.find((s) => s.id === id);
 
   async function add() {
@@ -52,15 +53,14 @@ export function EntryFields({ symptoms: initial, init, persistence, characters }
       <Collapsible summary="More details" open={!!current?.isPain || undefined} key={current?.isPain ? "pain" : "plain"}>
         {current?.isPain && (
           <>
-            <label htmlFor="pain">Pain level (0 none, 10 worst)</label>
-            <input id="pain" name="pain" type="number" min={0} max={10} step={1} defaultValue={init.pain ?? 0} required />
+            <SeverityScale name="pain" label="Pain level" min={0} value={pain} onChange={setPain} />
             <label htmlFor="painCharacter">Pain character</label>
             <select id="painCharacter" name="painCharacter" defaultValue={init.painCharacter ?? ""}>
               <option value="">Not specified</option>
               {characters.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
             </select>
             <p className="label">Where it hurts</p>
-            <BodyMap value={init.regions ?? []} />
+            <BodyMap value={init.regions ?? []} symptom={current?.name} pain={pain} />
           </>
         )}
         <label htmlFor="persistence">How long</label>

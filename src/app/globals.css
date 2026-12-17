@@ -68,6 +68,8 @@ nav a.tab:hover { color: var(--accent); }
 nav a.fab { position: absolute; left: 50%; bottom: calc(var(--nav-h) - 22px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; color: var(--accent-fg); background: var(--accent); border-radius: 50%; box-shadow: 0 4px 14px rgb(0 0 0 / 30%); text-decoration: none; }
 nav a.fab:hover { background: var(--accent-hover); }
 nav .fab-text { display: none; }
+nav .nav-toggle { display: none; }
+.tab-text { display: inline; }
 nav a.tab:nth-of-type(3) { margin-right: 2rem; }
 nav a.tab:nth-of-type(4) { margin-left: 2rem; }
 svg.icon { flex: none; }
@@ -79,6 +81,12 @@ svg.icon { flex: none; }
   nav a.tab:nth-of-type(n) { margin: 0; }
   nav a.fab { position: static; order: -1; transform: none; width: auto; height: 52px; margin-bottom: 0.75rem; gap: 0.5rem; border-radius: 999px; font-weight: 700; }
   nav .fab-text { display: inline; }
+  nav .nav-toggle { display: flex; justify-content: flex-start; gap: 0.75rem; width: 100%; margin: auto 0 0; padding: 0 1rem; min-height: 48px; border-radius: 12px; box-shadow: none; }
+  html[data-nav="collapsed"] { --side-w: 4.75rem; }
+  html[data-nav="collapsed"] nav { padding-left: 0.5rem; padding-right: 0.5rem; }
+  html[data-nav="collapsed"] .tab-text, html[data-nav="collapsed"] .fab-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html[data-nav="collapsed"] nav a.tab, html[data-nav="collapsed"] nav .nav-toggle { justify-content: center; padding: 0; }
+  html[data-nav="collapsed"] nav a.fab { width: 52px; justify-content: center; align-self: center; }
 }
 
 /* Check-In tiles, More list */
@@ -142,3 +150,16 @@ details.more summary { min-height: 44px; display: flex; align-items: center; pad
 .heatmap a.region:focus-visible { outline: none; }
 .heatmap a.region:focus-visible > * { stroke: var(--focus); stroke-width: 3; }
 h3 { font-size: 1.05rem; margin: 1.25rem 0 0.25rem; }
+
+/* Body map picker: view toggle, tinted selection, list fallback */
+.view-toggle { justify-content: center; margin-bottom: 0.5rem; }
+button.chip { margin: 0; min-height: 44px; padding: 0 1rem; color: var(--fg); background: var(--card); border: 2px solid var(--line); box-shadow: none; }
+button.chip.on { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+.bodymap svg { display: block; width: 100%; max-width: 17rem; margin: 0 auto; }
+.bodymap svg.head-view { max-width: 15rem; }
+.bodymap .region:hover > * { fill: var(--tint-orange); }
+.bodymap .region.on > * { fill: var(--sev-6); stroke: var(--sev-8); }
+.bodymap .region.on.mild > * { fill: var(--sev-3); stroke: var(--sev-1); }
+.bodymap .region.on.moderate > * { fill: var(--sev-6); stroke: var(--sev-8); }
+.bodymap .region.on.severe > * { fill: var(--sev-9); stroke: var(--sev-10); }
+.region-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); column-gap: 0.75rem; }
