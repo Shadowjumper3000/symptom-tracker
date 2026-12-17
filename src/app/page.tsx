@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { entriesBetween, medLogsBetween } from "@/lib/data";
 import { dayRange, parseDay, shiftDay, timeOf } from "@/lib/day";
+import { regionLabel } from "@/lib/regions";
 import { currentUser } from "@/lib/session";
 import { removeEntry, removeMedLog } from "./data-actions";
 import { Nav } from "./Nav";
@@ -29,6 +30,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         {entries.map((e) => (
           <li key={e.id}>
             <strong>{timeOf(e.at)} {e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10{e.painCharacter ? ` (${e.painCharacter})` : ""}, {e.persistence.replace("_", " ")}
+            {e.regions.length > 0 && <p className="hint">{e.regions.map(regionLabel).join(", ")}</p>}
             {e.note && <p>{e.note}</p>}
             <div className="row">
               <a href={`/entry/${e.id}`}>Edit</a>

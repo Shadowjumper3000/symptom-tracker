@@ -36,6 +36,7 @@ export const symptomEntries = pgTable("symptom_entries", {
   pain: integer("pain").notNull(),
   persistence: text("persistence", { enum: PERSISTENCE }).notNull(),
   painCharacter: text("pain_character", { enum: PAIN_CHARACTERS }),
+  regions: text("regions").array().notNull().default(sql`ARRAY[]::text[]`), // body region ids, see src/lib/regions.ts
   note: text("note"),
 }, (t) => [index("entries_user_time").on(t.userId, t.occurredAt)]);
 

@@ -62,6 +62,15 @@ describe("symptoms and entries", () => {
     expect((await d.addEntry(db, a, entry(s.id, { painCharacter: "wobbly" }))).ok).toBe(false);
     expect((await d.addEntry(db, a, entry(s.id, { severity: 0 }))).ok).toBe(false);
   });
+  it("saves body regions, drops duplicates, rejects unknown ids", async () => {
+    const [s] = await d.listSymptoms(db, a);
+    expect((await d.addEntry(db, a, entry(s.id, { occurredAt: "2026-12-06T10:00:00Z", regions: "knee_l,head,knee_l" }))).ok).toBe(true);
+    const [e] = await d.entriesBetween(db, a, ...day("2026-12-06"));
+    expect(e.regions).toEqual(["knee_l", "head"]);
+    expect((await d.addEntry(db, a, entry(s.id, { regions: "toe_l" }))).ok).toBe(false);
+    expect((await d.updateEntry(db, a, e.id, entry(s.id, { occurredAt: "2026-12-06T10:00:00Z" }))).ok).toBe(true);
+    expect((await d.getEntry(db, a, e.id))?.regions).toEqual([]); // omitted = cleared
+  });
   it("rejects out-of-range, bad enum and bad dates", async () => {
     const [s] = await d.listSymptoms(db, a);
     for (const bad of [{ severity: 11 }, { pain: -1 }, { severity: 1.5 }, { persistence: "forever" }, { occurredAt: "nope" }, { note: "x".repeat(2001) }])

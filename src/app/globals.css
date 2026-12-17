@@ -93,3 +93,17 @@ details.more summary { min-height: 44px; display: flex; align-items: center; pad
 .inline-new { margin-top: 0.5rem; background: var(--bg); box-shadow: none; }
 .when-line { margin: 1rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .when-label { font-weight: 600; }
+
+/* Body map */
+.label { font-weight: 600; margin: 1rem 0 0.25rem; }
+.bodymap-views { display: flex; gap: 0.5rem; justify-content: center; }
+.bodymap figure { margin: 0; flex: 1 1 0; max-width: 11rem; text-align: center; }
+.bodymap svg { width: 100%; height: auto; touch-action: manipulation; }
+.bodymap figcaption { font-size: 0.85rem; color: var(--muted); }
+.bodymap .outline > * { fill: var(--line); opacity: 0.45; }
+.bodymap .region { cursor: pointer; }
+.bodymap .region > * { fill: var(--card); stroke: var(--muted); stroke-width: 1.2; transition: fill 0.1s; }
+.bodymap .region:hover > * { fill: var(--line); }
+.bodymap .region.on > * { fill: var(--sev-8); stroke: var(--sev-10); }
+.bodymap .region:focus { outline: none; }
+.bodymap .region:focus-visible > * { stroke: var(--focus); stroke-width: 3; }

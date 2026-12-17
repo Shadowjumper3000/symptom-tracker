@@ -9,6 +9,6 @@ export function cell(v: unknown): string {
 const row = (xs: unknown[]) => xs.map(cell).join(",");
 
 export const entriesCsv = (es: E[]) =>
-  [row(["time", "symptom", "severity", "pain", "persistence", "note"]), ...es.map((e) => row([e.at, e.symptom, e.severity, e.pain, e.persistence, e.note]))].join("\r\n") + "\r\n";
+  [row(["time", "symptom", "severity", "pain", "persistence", "regions", "note"]), ...es.map((e) => row([e.at, e.symptom, e.severity, e.pain, e.persistence, e.regions.join(";"), e.note]))].join("\r\n") + "\r\n";
 export const medsCsv = (ms: M[]) =>
   [row(["time", "name", "kind", "dose", "unit", "note"]), ...ms.map((m) => row([m.at, m.name, m.kind, m.dose, m.unit, m.note]))].join("\r\n") + "\r\n";
