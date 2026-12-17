@@ -47,7 +47,9 @@ button.link:hover:not(:disabled) { background: none; }
 .error { color: var(--err); font-weight: 600; min-height: 1.5em; }
 .hint { color: var(--muted); font-size: 0.9rem; }
 .card, ul.items li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 0.75rem 1rem; }
-form.card { padding: 0.25rem 1rem 1rem; }
+form.card { padding: 0.5rem 1.25rem 1.25rem; }
+.when-line .link { margin-left: 0; }
+[data-testid="when-text"] { padding: 0.25rem 0.75rem; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
 ul.items { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 ul.items li p { margin: 0.25rem 0; }
 .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
@@ -96,20 +98,19 @@ svg.icon { flex: none; }
 @media print { .noprint, nav { display: none; } body { font-size: 11pt; padding: 0; background: #fff; color: #000; } main { max-width: none; padding: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-/* Severity scale: native radios hidden visually, labels are the buttons */
-fieldset.scale { border: 0; padding: 0; margin: 1rem 0 0; min-width: 0; }
-fieldset.scale legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
-.scale-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
-@media (min-width: 480px) { .scale-row { grid-template-columns: repeat(10, 1fr); } }
-label.sev { position: relative; margin: 0; }
-label.sev input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
-label.sev span { display: flex; align-items: center; justify-content: center; min-height: 48px; font-weight: 700; color: #fff; border: 3px solid transparent; border-radius: 14px; opacity: 0.55; transition: opacity 0.1s, transform 0.1s; }
-label.sev input:hover + span { opacity: 0.85; }
-label.sev input:checked + span { opacity: 1; border-color: var(--fg); transform: scale(1.06); box-shadow: var(--shadow); }
-label.sev input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
-.sev-1 span { background: var(--sev-1); } .sev-2 span { background: var(--sev-2); } .sev-3 span { background: var(--sev-3); }
-.sev-4 span { background: var(--sev-4); } .sev-5 span { background: var(--sev-5); color: #14213d; } .sev-6 span { background: var(--sev-6); color: #14213d; }
-.sev-7 span { background: var(--sev-7); color: #14213d; } .sev-8 span { background: var(--sev-8); } .sev-9 span { background: var(--sev-9); } .sev-10 span { background: var(--sev-10); }
+/* Severity slider: native range over the gradient track, band label highlighted */
+.severity { margin: 1rem 0 0; }
+.severity-head { display: flex; justify-content: space-between; align-items: center; }
+.severity-head label { margin: 0; }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2rem; padding: 0 0.6rem; font-weight: 800; color: #fff; background: var(--accent); border-radius: 10px; }
+.slider { appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.slider::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: var(--sev-gradient); }
+.slider::-moz-range-track { height: 10px; border-radius: 999px; background: var(--sev-gradient); }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; background: var(--card); border: 3px solid var(--accent); border-radius: 50%; box-shadow: var(--shadow); }
+.slider::-moz-range-thumb { width: 22px; height: 22px; background: var(--card); border: 3px solid var(--accent); border-radius: 50%; }
+.slider:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 999px; }
+.slider-labels { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+.slider-labels .on { color: var(--fg); font-weight: 800; }
 
 /* "More details" disclosure, inline new-symptom panel, time line */
 details.more { margin-top: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }

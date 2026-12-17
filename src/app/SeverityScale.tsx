@@ -1,16 +1,22 @@
-/** 1-10 radio group: native radios (arrow keys, form value) styled as a green-to-red scale. */
+"use client";
+import { useState } from "react";
+
+const band = (n: number) => (n <= 3 ? "Mild" : n <= 7 ? "Moderate" : "Severe");
+
+/** Native range input (keyboard, screen readers, form value) over a green-to-red track, with the current band shown. */
 export function SeverityScale({ name = "severity", value }: { name?: string; value: number }) {
+  const [v, setV] = useState(value);
+  const b = band(v);
   return (
-    <fieldset className="scale">
-      <legend>Severity (1 mild, 10 worst)</legend>
-      <div className="scale-row">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-          <label key={n} className={`sev sev-${n}`}>
-            <input type="radio" name={name} value={n} defaultChecked={n === value} required />
-            <span>{n}</span>
-          </label>
-        ))}
+    <div className="severity">
+      <div className="severity-head">
+        <label htmlFor={name}>Severity</label>
+        <span className="badge" data-testid="severity-value">{v}</span>
       </div>
-    </fieldset>
+      <input id={name} className="slider" type="range" name={name} min={1} max={10} step={1} value={v} onChange={(e) => setV(+e.target.value)} aria-valuetext={`${v}, ${b}`} />
+      <div className="slider-labels" aria-hidden="true">
+        {["Mild", "Moderate", "Severe"].map((l) => <span key={l} className={l === b ? "on" : ""}>{l}</span>)}
+      </div>
+    </div>
   );
 }

@@ -28,11 +28,14 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
       await expect(page.locator("#symptomId option", { hasText: /fake sore spot/i })).toHaveCount(1);
       await expect(page.getByLabel("Symptom", { exact: true })).toHaveValue(await page.locator("#symptomId option", { hasText: "Fake sore spot" }).getAttribute("value") ?? "");
 
-      // Severity: clickable and keyboard accessible radios.
-      await page.getByRole("radio", { name: "8", exact: true }).check({ force: true });
-      await page.getByRole("radio", { name: "8", exact: true }).press("ArrowRight");
-      await expect(page.getByRole("radio", { name: "9", exact: true })).toBeChecked();
-      await page.getByRole("radio", { name: "8", exact: true }).check({ force: true });
+      // Severity: clickable and keyboard accessible slider.
+      const slider = page.getByRole("slider", { name: "Severity" });
+      await slider.fill("8");
+      await slider.press("ArrowRight");
+      await expect(page.getByTestId("severity-value")).toHaveText("9");
+      await slider.press("ArrowLeft");
+      await expect(page.getByTestId("severity-value")).toHaveText("8");
+      await expect(page.getByText("Severe", { exact: true })).toHaveClass(/on/);
 
       // Pain details live behind "More details" (open for pain symptoms), duration too.
       await page.getByLabel("Pain level (0 none, 10 worst)").fill("4");
