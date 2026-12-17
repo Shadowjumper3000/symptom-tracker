@@ -5,7 +5,7 @@ import type { FormState } from "./actions";
 export function AuthForm({ action, submit, newPassword }: { action: (s: FormState, f: FormData) => Promise<FormState>; submit: string; newPassword?: boolean }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
-    <form action={formAction}>
+    <form action={formAction} className="card">
       <label htmlFor="email">Email</label>
       <input id="email" name="email" type="email" autoComplete="username" maxLength={254} required />
       <label htmlFor="password">Password</label>

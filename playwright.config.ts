@@ -9,5 +9,6 @@ export default defineConfig({
     url: "http://localhost:3100/api/health",
     timeout: 240_000,
     reuseExistingServer: !process.env.CI,
+    env: { ALLOW_REGISTRATION: "true" }, // several tests register their own fake user
   },
 });
