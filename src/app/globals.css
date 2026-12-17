@@ -186,3 +186,13 @@ ol.cal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-c
 ul.adherence { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
 ul.adherence li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.5rem; align-items: center; }
 ul.adherence progress { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 0.6rem; accent-color: var(--sev-1); }
+
+/* Factor and mood chips: native checkbox/radio hidden visually, the label is the target */
+.chip-group { border: 0; padding: 0; margin: 0 0 1rem; }
+.chip-group legend { font-weight: 700; margin-bottom: 0.5rem; }
+.chip-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip-check { position: relative; margin: 0; }
+.chip-check input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.chip-check span { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; font-weight: 700; background: var(--card); border: 2px solid var(--line); border-radius: 999px; }
+.chip-check input:checked + span { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+.chip-check input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }

@@ -17,6 +17,7 @@ export const sessions = pgTable("sessions", {
 export const PERSISTENCE = ["brief", "hours", "all_day", "ongoing"] as const;
 export const PAIN_CHARACTERS = ["aching", "burning", "sharp", "stabbing", "throbbing", "dull", "cramping", "tingling"] as const;
 export const MED_KINDS = ["medication", "supplement"] as const;
+export const FACTOR_GROUPS = ["general", "weather"] as const;
 
 // userId null = system preset, visible to everyone and not editable.
 export const symptoms = pgTable("symptoms", {
@@ -58,3 +59,27 @@ export const medLogs = pgTable("med_logs", {
   dose: text("dose").notNull(),
   note: text("note"),
 }, (t) => [index("medlogs_user_time").on(t.userId, t.takenAt)]);
+
+// userId null = system preset chip, visible to everyone and not editable.
+export const factors = pgTable("factors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  group: text("group", { enum: FACTOR_GROUPS }).notNull().default("general"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("factors_user_name").on(t.userId, sql`lower(${t.name})`)]);
+
+export const factorLogs = pgTable("factor_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  factorId: uuid("factor_id").notNull().references(() => factors.id),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+}, (t) => [index("factorlogs_user_time").on(t.userId, t.occurredAt)]);
+
+export const moodLogs = pgTable("mood_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  mood: integer("mood").notNull(), // 1 (very low) to 5 (very good)
+  note: text("note"),
+}, (t) => [index("moodlogs_user_time").on(t.userId, t.occurredAt)]);
