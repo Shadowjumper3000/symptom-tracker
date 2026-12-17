@@ -1,13 +1,15 @@
 import { redirect } from "next/navigation";
+import { shiftDay } from "@/lib/day";
 import { getDb } from "@/db";
 import { entriesBetween, medLogsBetween } from "@/lib/data";
-import { BUCKETS, correlation, dailySeries, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, summary, withMeds } from "@/lib/insights";
+import { BUCKETS, correlation, dailySeries, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, sparkCards, summary, withMeds } from "@/lib/insights";
 import { ALL_REGIONS, REGION_IDS, regionLabel } from "@/lib/regions";
 import { currentUser } from "@/lib/session";
 import { HeatMap } from "../HeatMap";
 import { CountChart, MedOverlayChart, SeverityChart } from "../Charts";
 import { Nav } from "../Nav";
 import { RangeForm } from "../RangeForm";
+import { Spark } from "../Spark";
 
 export default async function Insights({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; symptom?: string; region?: string }> }) {
   const user = await currentUser();
@@ -29,7 +31,12 @@ export default async function Insights({ searchParams }: { searchParams: Promise
   return (
     <>
       <Nav email={user.email} />
-      <h1>Insights</h1>
+      <h1 className="accent">Insights</h1>
+      <div className="chips" role="group" aria-label="Range">
+        {[7, 28, 90].map((n) => (
+          <a key={n} className={r.from === shiftDay(r.to, 1 - n) ? "chip on" : "chip"} href={`/insights?from=${shiftDay(r.to, 1 - n)}&to=${r.to}${symptom ? `&symptom=${encodeURIComponent(symptom)}` : ""}`}>{n}d</a>
+        ))}
+      </div>
       <RangeForm from={r.from} to={r.to} symptom={symptom} symptoms={names} region={region} regions={[...new Map(ALL_REGIONS.map((g) => [g.id, { id: g.id, label: g.label }])).values()]} action="/insights" />
       <p className="row" id="export">
         <a href={`/api/export/entries?${rangeQ}`}>Symptoms CSV</a>
@@ -39,6 +46,15 @@ export default async function Insights({ searchParams }: { searchParams: Promise
       </p>
       {all.length === 0 ? <p className="hint">No entries in this range.</p> : (
         <>
+          <ul className="spark-cards">
+            {sparkCards(bySymptom, r.from, r.to).map((c) => (
+              <li key={c.symptom} className="card">
+                <div className="spark-head"><h2>{c.symptom}</h2><span className="badge" aria-label={`Average severity ${c.score}`}>{c.score}</span></div>
+                <Spark points={c.points} total={c.total} />
+                <p className="hint">{c.count} {c.count === 1 ? "entry" : "entries"} · {c.trend === null ? "Not enough data for a trend" : c.trend === 0 ? "Stable" : `${c.trend < 0 ? "Down" : "Up"} ${Math.abs(c.trend)}%`}</p>
+              </li>
+            ))}
+          </ul>
           <h2>Severity and pain over time</h2>
           <SeverityChart data={series} />
           <h2>When it happens</h2>

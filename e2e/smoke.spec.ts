@@ -32,6 +32,13 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   await page.goto("/insights");
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Smoke symptom" })).toBeVisible();
+  await expect(page.locator(".spark-cards .card").first()).toContainText("Smoke symptom");
+  await page.getByRole("link", { name: "7d" }).click();
+  await expect(page).toHaveURL(/from=/);
+  await page.goto("/meds");
+  await expect(page.locator(".cal-day.taken")).toHaveCount(1);
+  await expect(page.getByLabel("Smoke med: days taken")).toBeVisible();
+  await expect(page.locator("ul.adherence")).toContainText("Smoke med");
 
   const csv = await page.request.get("/api/export/entries");
   expect(csv.status()).toBe(200);

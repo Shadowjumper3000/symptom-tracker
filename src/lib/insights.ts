@@ -91,3 +91,38 @@ export function regionMeds(es: E[], ms: M[]) {
     region, medication: name, total: count, sameDay: es.filter((e) => e.regions.includes(region) && days.has(dayKey(e.at))).length,
   })).filter((r) => r.sameDay > 0));
 }
+
+/** Per symptom: daily average severity points, overall score and trend (second half of the range vs first half; null with too little data). */
+export function sparkCards(es: E[], from: string, to: string) {
+  const days: string[] = [];
+  for (let d = from; d <= to; d = shiftDay(d, 1)) days.push(d);
+  const mid = days[Math.floor(days.length / 2)];
+  return [...new Set(es.map((e) => e.symptom))].sort().map((symptom) => {
+    const xs = es.filter((e) => e.symptom === symptom);
+    const points = dailySeries(xs, from, to).flatMap((r, i) => (r.severity === null ? [] : [{ i, day: r.day, severity: r.severity }]));
+    const a = points.filter((p) => p.day < mid), b = points.filter((p) => p.day >= mid);
+    const pct = a.length && b.length ? Math.round(((avg(b.map((p) => p.severity)) - avg(a.map((p) => p.severity))) / avg(a.map((p) => p.severity))) * 100) : null;
+    return { symptom, points, total: days.length, score: avg(xs.map((e) => e.severity)), count: xs.length, trend: pct === null ? null : Math.abs(pct) < 5 ? 0 : pct };
+  }).sort((x, y) => y.count - x.count);
+}
+
+/** Month grid (Monday first) of doses per day, for the adherence calendar. `month` is YYYY-MM. Cells are null outside the month. */
+export function medCalendar(month: string, ms: M[]) {
+  const [y, m] = month.split("-").map(Number);
+  const n = new Map<string, number>();
+  for (const l of ms) n.set(dayKey(l.at), (n.get(dayKey(l.at)) ?? 0) + 1);
+  const cells: ({ day: string; doses: number } | null)[] = Array((new Date(y, m - 1, 1).getDay() + 6) % 7).fill(null);
+  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) { const day = dayKey(new Date(y, m - 1, d)); cells.push({ day, doses: n.get(day) ?? 0 }); }
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}
+
+/** Per medication: days with at least one dose in the range. No schedule is stored, so "adherence" is the share of days taken. */
+export function adherence(ms: M[], from: string, to: string) {
+  let total = 0;
+  for (let d = from; d <= to; d = shiftDay(d, 1)) total++;
+  return [...new Set(ms.map((l) => l.name))].sort().map((name) => {
+    const taken = new Set(ms.filter((l) => l.name === name).map((l) => dayKey(l.at))).size;
+    return { name, taken, total, pct: Math.round((taken / total) * 100) };
+  });
+}

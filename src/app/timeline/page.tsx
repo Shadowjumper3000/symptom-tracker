@@ -7,6 +7,8 @@ import { currentUser } from "@/lib/session";
 import { removeEntry, removeMedLog } from "../data-actions";
 import { Nav } from "../Nav";
 
+const avgSev = (es: { severity: number }[]) => Math.round((es.reduce((a, e) => a + e.severity, 0) / es.length) * 10) / 10;
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
@@ -24,6 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <a href={`/timeline?day=${shiftDay(day, 1)}`} aria-label="Next day">Next &rarr;</a>
       </div>
       <p><a className="btn" href={`/entry/new?day=${day}`}>Add symptom entry</a></p>
+      <section className="card day-card">
       <h2>Symptoms</h2>
       {entries.length === 0 && <p className="hint">Nothing logged.</p>}
       <ul className="items">
@@ -39,6 +42,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           </li>
         ))}
       </ul>
+      {entries.length > 0 && <p className="card-foot">{avgSev(entries)} avg severity, {entries.length} {entries.length === 1 ? "symptom" : "symptoms"}</p>}
+      </section>
+      <section className="card day-card">
       <h2>Medications and supplements</h2>
       {logs.length === 0 && <p className="hint">Nothing logged.</p>}
       <ul className="items">
@@ -53,6 +59,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           </li>
         ))}
       </ul>
+      {logs.length > 0 && <p className="card-foot">{logs.length} {logs.length === 1 ? "dose" : "doses"} logged</p>}
+      </section>
     </>
   );
 }

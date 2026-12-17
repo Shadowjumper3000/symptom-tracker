@@ -163,3 +163,26 @@ button.chip.on { color: var(--accent-fg); background: var(--accent); border-colo
 .bodymap .region.on.moderate > * { fill: var(--sev-6); stroke: var(--sev-8); }
 .bodymap .region.on.severe > * { fill: var(--sev-9); stroke: var(--sev-10); }
 .region-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); column-gap: 0.75rem; }
+
+/* Insights cards, range chips, timeline day cards, medication calendar */
+.chips { display: flex; gap: 0.5rem; margin: 0 0 0.75rem; }
+a.chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; font-weight: 700; text-decoration: none; color: var(--fg); background: var(--card); border: 2px solid var(--line); border-radius: 999px; }
+a.chip.on { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+.spark-cards { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.spark-head { display: flex; justify-content: space-between; align-items: center; }
+.spark-head h2 { margin: 0; font-size: 1.15rem; }
+svg.spark { width: 100%; height: 3.5rem; }
+svg.spark path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+svg.spark circle.mild { fill: var(--sev-2); } svg.spark circle.moderate { fill: var(--sev-6); } svg.spark circle.severe { fill: var(--sev-9); }
+.day-card { margin: 0.75rem 0; }
+.day-card h2 { margin: 0.25rem 0 0.5rem; }
+.day-card ul.items li { background: var(--bg); box-shadow: none; }
+.card-foot { margin: 0.75rem 0 0.25rem; padding-top: 0.5rem; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); }
+ol.cal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; text-align: center; }
+.cal-head { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+.cal-day { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; max-width: 2.75rem; margin: 0 auto; width: 100%; font-weight: 600; color: var(--muted); background: var(--bg); border-radius: 50%; }
+.cal-day.taken { color: #fff; background: var(--sev-1); }
+.cal-day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+ul.adherence { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+ul.adherence li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.5rem; align-items: center; }
+ul.adherence progress { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 0.6rem; accent-color: var(--sev-1); }

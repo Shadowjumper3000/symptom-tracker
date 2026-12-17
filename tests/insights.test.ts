@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cell, entriesCsv } from "@/lib/export";
-import { correlation, dailySeries, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, summary, withMeds, type E, type M } from "@/lib/insights";
+import { adherence, correlation, dailySeries, medCalendar, sparkCards, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, summary, withMeds, type E, type M } from "@/lib/insights";
 
 const e = (at: string, symptom: string, severity: number, pain = 0): E => ({ id: at, at: new Date(at), symptom, severity, pain, persistence: "hours", regions: [], note: null });
 const m = (at: string, name: string): M => ({ id: at + name, at: new Date(at), name, dose: "1", unit: "mg", kind: "medication", note: null });
@@ -51,5 +51,24 @@ describe("csv", () => {
     const meds = regionMeds(xs, [m("2026-12-01T07:00", "Ibuprofen"), m("2026-12-02T07:00", "Ibuprofen")]);
     expect(meds).toEqual([{ region: "head", medication: "Ibuprofen", total: 2, sameDay: 2 }, { region: "neck", medication: "Ibuprofen", total: 1, sameDay: 1 }]);
     expect(regionStats([])).toEqual([]);
+  });
+});
+
+describe("phase C: spark cards and adherence", () => {
+  const m = (at: string, name: string): M => ({ id: at + name, at: new Date(at), name, dose: "1", unit: "mg", kind: "medication", note: null });
+  it("scores, trends and ignores empty days", () => {
+    const es = [e("2026-12-01T10:00:00", "Ache", 8), e("2026-12-09T10:00:00", "Ache", 4), e("2026-12-10T10:00:00", "Flat", 5), e("2026-12-02T10:00:00", "Flat", 5)];
+    const [a, f] = sparkCards(es, "2026-12-01", "2026-12-10");
+    expect(a).toMatchObject({ symptom: "Ache", score: 6, trend: -50, count: 2 });
+    expect(a.points.map((p) => p.day)).toEqual(["2026-12-01", "2026-12-09"]);
+    expect(f.trend).toBe(0);
+  });
+  it("builds a Monday-first month grid and day-based adherence", () => {
+    const cells = medCalendar("2026-12", [m("2026-12-03T08:00:00", "A"), m("2026-12-03T20:00:00", "A")]);
+    expect(cells.length % 7).toBe(0);
+    expect(cells.filter(Boolean)).toHaveLength(31);
+    expect(cells.indexOf(cells.find((c) => c?.day === "2026-12-01")!)).toBe(1); // 1 Dec 2026 is a Tuesday
+    expect(cells.find((c) => c?.day === "2026-12-03")?.doses).toBe(2);
+    expect(adherence([m("2026-12-03T08:00:00", "A"), m("2026-12-03T20:00:00", "A"), m("2026-12-04T08:00:00", "A")], "2026-12-01", "2026-12-04")).toEqual([{ name: "A", taken: 2, total: 4, pct: 50 }]);
   });
 });
