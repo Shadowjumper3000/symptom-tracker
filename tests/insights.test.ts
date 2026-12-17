@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cell, entriesCsv } from "@/lib/export";
-import { correlation, dailySeries, frequency, parseRange, summary, withMeds, type E, type M } from "@/lib/insights";
+import { correlation, dailySeries, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, summary, withMeds, type E, type M } from "@/lib/insights";
 
 const e = (at: string, symptom: string, severity: number, pain = 0): E => ({ id: at, at: new Date(at), symptom, severity, pain, persistence: "hours", regions: [], note: null });
 const m = (at: string, name: string): M => ({ id: at + name, at: new Date(at), name, dose: "1", unit: "mg", kind: "medication", note: null });
@@ -39,5 +39,17 @@ describe("csv", () => {
     expect(cell('a"b')).toBe('"a""b"');
     expect(cell(null)).toBe('""');
     expect(entriesCsv([{ ...es[0], note: "@evil" }])).toContain(`"'@evil"`);
+  });
+
+  it("aggregates body regions: count, average severity, time of day, same-day medications", () => {
+    const r = (at: string, severity: number, regions: string[]): E => ({ ...e(at, "Headache", severity), regions });
+    const xs = [r("2026-12-01T08:00", 4, ["head", "neck"]), r("2026-12-01T20:00", 8, ["head"]), r("2026-12-03T09:00", 6, ["knee_l"]), e("2026-12-04T10:00", "Nausea", 5)];
+    expect(regionStats(xs)).toEqual([
+      { region: "head", count: 2, avgSeverity: 6 }, { region: "knee_l", count: 1, avgSeverity: 6 }, { region: "neck", count: 1, avgSeverity: 4 },
+    ]);
+    expect(regionTimeOfDay(xs)[0]).toEqual({ region: "head", buckets: [0, 1, 0, 1] });
+    const meds = regionMeds(xs, [m("2026-12-01T07:00", "Ibuprofen"), m("2026-12-02T07:00", "Ibuprofen")]);
+    expect(meds).toEqual([{ region: "head", medication: "Ibuprofen", total: 2, sameDay: 2 }, { region: "neck", medication: "Ibuprofen", total: 1, sameDay: 1 }]);
+    expect(regionStats([])).toEqual([]);
   });
 });

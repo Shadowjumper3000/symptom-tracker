@@ -65,3 +65,29 @@ export function correlation(es: E[], ms: M[], from: string, to: string) {
     return { name, daysTaken: on.length, symptomRateTaken: rate(on), daysNotTaken: off.length, symptomRateNotTaken: rate(off) };
   });
 }
+
+/** Per body region: how many entries named it, average severity, and the share of all region mentions. Sorted by count. */
+export function regionStats(es: E[]) {
+  const by = new Map<string, E[]>();
+  for (const e of es) for (const r of e.regions) by.set(r, [...(by.get(r) ?? []), e]);
+  return [...by].map(([region, xs]) => ({ region, count: xs.length, avgSeverity: avg(xs.map((e) => e.severity)) }))
+    .sort((a, b) => b.count - a.count || a.region.localeCompare(b.region));
+}
+
+/** Per region: entries in each time-of-day bucket (BUCKETS order). */
+export function regionTimeOfDay(es: E[]) {
+  const by = new Map<string, number[]>();
+  for (const e of es) for (const r of e.regions) { const row = by.get(r) ?? [0, 0, 0, 0]; row[Math.floor(e.at.getHours() / 6)]++; by.set(r, row); }
+  return [...by].map(([region, buckets]) => ({ region, buckets })).sort((a, b) => sum(b.buckets) - sum(a.buckets) || a.region.localeCompare(b.region));
+}
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** Per region and medication: region entries on days the medication was taken, next to all that region's entries. Overlap only. */
+export function regionMeds(es: E[], ms: M[]) {
+  const takenOn = new Map<string, Set<string>>();
+  for (const m of ms) takenOn.set(m.name, (takenOn.get(m.name) ?? new Set()).add(dayKey(m.at)));
+  const regions = regionStats(es);
+  return regions.flatMap(({ region, count }) => [...takenOn].sort(([a], [b]) => a.localeCompare(b)).map(([name, days]) => ({
+    region, medication: name, total: count, sameDay: es.filter((e) => e.regions.includes(region) && days.has(dayKey(e.at))).length,
+  })).filter((r) => r.sameDay > 0));
+}

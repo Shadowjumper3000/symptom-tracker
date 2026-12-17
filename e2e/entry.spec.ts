@@ -62,6 +62,17 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
       await page.reload();
       await expect(page).toHaveURL(/\/\?day=/);
       await expect(page.getByText("Fake sore spot: severity 8/10")).toBeVisible();
+
+      // Insights: heat map, region filter, region statistics.
+      await page.goto("/insights");
+      await expect(page.getByRole("heading", { name: "Where it hurts" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Left knee, front view: 1 entry/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Right knee, front view: 0 entries/ })).toBeVisible();
+      await page.getByRole("link", { name: /Left knee, front view/ }).click();
+      await expect(page).toHaveURL(/region=knee_l/);
+      await expect(page.getByRole("cell", { name: "Left knee" }).first()).toBeVisible();
+      await expect(page.getByLabel("Body region")).toHaveValue("knee_l");
+      await page.screenshot({ path: `test-results/insights-${name}.png`, fullPage: true });
     });
   });
 }
