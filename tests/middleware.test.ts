@@ -11,3 +11,8 @@ it("redirects anonymous users and sets security headers", () => {
     expect(res.headers.get(h), h).toBeTruthy();
   expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
 });
+
+it("serves PWA files without a session", () => {
+  for (const p of ["/manifest.webmanifest", "/sw.js", "/offline.html", "/icons/icon-192.png"])
+    expect(middleware(new NextRequest("http://x.test" + p)).status, p).toBe(200);
+});

@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/register", "/api/health"];
+const PUBLIC = ["/login", "/register", "/api/health", "/manifest.webmanifest", "/sw.js", "/offline.html"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const hasCookie = req.cookies.has("__Host-session") || req.cookies.has("session");
   // Coarse gate only; every page and handler re-checks the session against the database.
-  if (!hasCookie && !PUBLIC.includes(pathname)) return NextResponse.redirect(new URL("/login", req.url));
+  if (!hasCookie && !PUBLIC.includes(pathname) && !pathname.startsWith("/icons/")) return NextResponse.redirect(new URL("/login", req.url));
 
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV !== "production";
@@ -14,7 +14,7 @@ export function middleware(req: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self'${dev ? " 'unsafe-inline'" : ` 'nonce-${nonce}'`}`,
-    "img-src 'self' data:", "font-src 'self'", "connect-src 'self'", "object-src 'none'",
+    "img-src 'self' data:", "worker-src 'self'", "manifest-src 'self'", "font-src 'self'", "connect-src 'self'", "object-src 'none'",
     "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
   ].join("; ");
   const reqHeaders = new Headers(req.headers);

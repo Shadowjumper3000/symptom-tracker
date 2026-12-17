@@ -26,3 +26,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th, td { border-bottom: 1px solid var(--line); padding: 0.4rem; text-align: left; }
 .scroll { overflow-x: auto; }
 @media print { .noprint, nav { display: none; } body { font-size: 11pt; } main { max-width: none; padding: 0; } }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 0.5rem; top: 0.5rem; background: #fff; padding: 0.5rem; z-index: 10; }
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
