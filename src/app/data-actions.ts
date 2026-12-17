@@ -14,6 +14,7 @@ async function ctx() {
 const fields = (f: FormData) => Object.fromEntries([...f].filter(([, v]) => typeof v === "string"));
 const done = (r: d.Res<unknown>, to: string): FormState => { if (!r.ok) return { error: r.error }; redirect(to); };
 const dayOf = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "");
+const lastOf = (f: FormData) => f.getAll("factorIds").filter((v): v is string => typeof v === "string");
 const back = (f: FormData) => `/timeline?day=${dayOf(f.get("occurredAt") ?? f.get("takenAt"))}`;
 
 export async function saveEntry(id: string | null, _: FormState, f: FormData): Promise<FormState> {
@@ -32,6 +33,29 @@ export async function saveMedLog(id: string | null, _: FormState, f: FormData): 
 export async function removeMedLog(id: string, f: FormData) {
   const { db, uid } = await ctx();
   await d.deleteMedLog(db, uid, id);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
+}
+export async function saveFactors(_: FormState, f: FormData): Promise<FormState> {
+  const { db, uid } = await ctx();
+  return done(await d.logFactors(db, uid, { ...fields(f), factorIds: lastOf(f) }), back(f));
+}
+export async function removeFactorLog(id: string, f: FormData) {
+  const { db, uid } = await ctx();
+  await d.deleteFactorLog(db, uid, id);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
+}
+export async function removeFactor(id: string) {
+  const { db, uid } = await ctx();
+  await d.archiveFactor(db, uid, id);
+  redirect("/factors");
+}
+export async function saveMood(_: FormState, f: FormData): Promise<FormState> {
+  const { db, uid } = await ctx();
+  return done(await d.logMood(db, uid, fields(f)), back(f));
+}
+export async function removeMoodLog(id: string, f: FormData) {
+  const { db, uid } = await ctx();
+  await d.deleteMoodLog(db, uid, id);
   redirect(`/timeline?day=${dayOf(f.get("day"))}`);
 }
 export async function addSymptom(_: FormState, f: FormData): Promise<FormState> {

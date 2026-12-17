@@ -130,6 +130,41 @@ describe("archived references", () => {
   });
 });
 
+describe("factors and mood", () => {
+  const at = "2026-12-03T10:00:00Z";
+  it("seeds preset chips, logs several at once and scopes own chips per user", async () => {
+    const fs = await d.listFactors(db, a);
+    expect(fs.filter((f) => f.group === "weather").length).toBe(6);
+    const [f1, f2] = fs;
+    expect((await d.logFactors(db, a, { factorIds: [f1.id, f2.id], newFactor: "Skipped lunch", occurredAt: at })).ok).toBe(true);
+    expect(await d.factorLogsBetween(db, a, ...day("2026-12-03"))).toHaveLength(3);
+    expect((await d.listFactors(db, b)).some((f) => f.name === "Skipped lunch")).toBe(false);
+    expect(await d.factorLogsBetween(db, b, ...day("2026-12-03"))).toHaveLength(0);
+  });
+  it("rejects empty, unknown and foreign chips", async () => {
+    expect((await d.logFactors(db, a, { factorIds: [], occurredAt: at })).ok).toBe(false);
+    expect((await d.logFactors(db, a, { factorIds: ["00000000-0000-4000-8000-000000000000"], occurredAt: at })).ok).toBe(false);
+    const own = (await d.listFactors(db, a)).find((f) => f.name === "Skipped lunch")!;
+    expect((await d.logFactors(db, b, { factorIds: [own.id], occurredAt: at })).ok).toBe(false);
+    expect((await d.archiveFactor(db, b, own.id)).ok).toBe(false);
+    expect((await d.archiveFactor(db, a, own.id)).ok).toBe(true);
+    expect((await d.logFactors(db, a, { factorIds: [own.id], occurredAt: at })).ok).toBe(false);
+  });
+  it("logs and deletes mood with a 1-5 scale, per user", async () => {
+    expect((await d.logMood(db, a, { mood: "6", occurredAt: at })).ok).toBe(false);
+    expect((await d.logMood(db, a, { mood: "4", occurredAt: at, note: "ok" })).ok).toBe(true);
+    const [m] = await d.moodLogsBetween(db, a, ...day("2026-12-03"));
+    expect(m.mood).toBe(4);
+    expect((await d.deleteMoodLog(db, b, m.id)).ok).toBe(false);
+    expect((await d.deleteMoodLog(db, a, m.id)).ok).toBe(true);
+  });
+  it("exports and cascades with the account", async () => {
+    const x = await d.exportAll(db, a);
+    expect(x.factorLogs.length).toBeGreaterThan(0);
+    expect(x.factors.map((f) => f.name)).toContain("Skipped lunch");
+  });
+});
+
 describe("export and delete account", () => {
   it("exports only the user's own data and deletes everything on account removal", async () => {
     const [{ id: c }] = await db.insert(schema.users).values({ email: "c@x.test", passwordHash: await (await import("@/lib/password")).hashPassword("long enough pw 1") }).returning({ id: schema.users.id });
@@ -137,7 +172,10 @@ describe("export and delete account", () => {
     await d.addEntry(db, c, entry(s.id));
     await d.addSymptom(db, c, { name: "Mine" });
     await d.addMed(db, c, { name: "M", dose: "1", unit: "mg", kind: "supplement" });
+    await d.logMood(db, c, { mood: 3, occurredAt: "2026-12-01T10:00:00Z" });
+    await d.logFactors(db, c, { factorIds: [], newFactor: "Own chip", occurredAt: "2026-12-01T10:00:00Z" });
     const x = await d.exportAll(db, c);
+    expect(x.moodLogs).toHaveLength(1);
     expect(x.user.email).toBe("c@x.test");
     expect(x.entries).toHaveLength(1);
     expect(x.symptoms.map((y) => y.name)).toEqual(["Mine"]); // presets are not user data
@@ -146,6 +184,8 @@ describe("export and delete account", () => {
     expect((await d.deleteAccount(db, c, "wrong")).ok).toBe(false);
     expect((await d.deleteAccount(db, c, "long enough pw 1")).ok).toBe(true);
     expect((await d.exportAll(db, c)).entries).toHaveLength(0);
+    expect((await d.moodLogsBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
+    expect((await d.factorLogsBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
     expect((await d.listSymptoms(db, a)).length).toBeGreaterThan(0); // others untouched
     expect(await d.getEntry(db, a, (await d.entriesBetween(db, a, ...day("2026-12-01")))[0].id)).toBeTruthy();
   });

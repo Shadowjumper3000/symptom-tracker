@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import { lastLogged } from "@/lib/data";
 import { currentUser } from "@/lib/session";
 import { Icon } from "./Icons";
+import { MOODS } from "@/lib/mood";
 import { Nav } from "./Nav";
 
 const ago = (d: Date) => {
@@ -13,10 +14,12 @@ const ago = (d: Date) => {
 export default async function Today() {
   const user = await currentUser();
   if (!user) redirect("/login");
-  const { entry, med } = await lastLogged(await getDb(), user.id);
+  const { entry, med, factor, mood } = await lastLogged(await getDb(), user.id);
   const tiles = [
     { href: "/entry/new", icon: "symptom", tone: "t-orange", title: "Symptoms", sub: entry ? `${entry.name} · ${ago(entry.at)}` : "How do you feel?" },
     { href: "/meds", icon: "med", tone: "t-violet", title: "Medications", sub: med ? `${med.name} · ${ago(med.at)}` : "Nothing logged yet" },
+    { href: "/mood/new", icon: "mood", tone: "t-yellow", title: "Mood", sub: mood ? `${MOODS[mood.mood - 1]} · ${ago(mood.at)}` : "How is your mood?" },
+    { href: "/factors", icon: "factor", tone: "t-blue", title: "Factors", sub: factor ? `${factor.name} · ${ago(factor.at)}` : "Meals, weather, sleep" },
   ];
   return (
     <>
