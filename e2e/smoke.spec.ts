@@ -13,7 +13,7 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   await page.goto("/symptoms");
   await page.getByLabel("Name").first().fill("Smoke symptom");
   await page.getByRole("button", { name: "Add symptom" }).click();
-  await expect(page.getByText("Smoke symptom").first()).toBeVisible();
+  await expect(page.locator('input[value="Smoke symptom"]')).toBeVisible(); // shown in the rename field
 
   await page.goto("/entry/new");
   await page.getByLabel("Symptom").selectOption({ label: "Smoke symptom" });
