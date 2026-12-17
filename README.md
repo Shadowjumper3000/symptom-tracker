@@ -2,7 +2,7 @@
 
 Self-hosted symptom, medication and supplement tracker (installable web app) with charts and exports for doctors.
 
-Status: MVP in progress, see issue #1. Done so far: scaffold, accounts and login, symptoms, timeline, medications and supplements.
+Status: MVP in progress, see issue #1. Done so far: scaffold, accounts and login, symptoms, timeline, medications and supplements, insights, exports.
 
 This repo is public: never commit health data, `.env` files or credentials.
 
@@ -38,3 +38,11 @@ Checks: `npm run lint && npm run typecheck && npm test` (tests use an in-process
 3. Medications and supplements: save once, then "Log taken now" re-logs the usual dose in one tap.
 4. Every query is scoped to the signed-in user; tests prove a second user cannot read or change another's rows.
 5. Days and times use the server timezone: set `TZ` on the app container (for example `TZ=Europe/Berlin`).
+
+## Insights and export
+
+1. `/insights`: date range (max 366 days, default last 30), optional symptom filter. Severity and pain over time, entries by weekday and time of day, medication doses overlaid on symptoms, summary table (count, average, max per symptom) and a symptom-days versus medication-days table. The last one shows overlap only, not cause.
+2. CSV downloads for symptoms and medications (any range). Cells starting with `=`, `+`, `-`, `@` are prefixed with `'` so spreadsheets do not run them as formulas.
+3. `/report`: one-page printable report for a range. Use the browser's "Print or save as PDF" (no PDF library).
+4. `/account`: full JSON export of your data, and delete-my-account (password required; removes all rows owned by the user).
+5. Export routes need a session and are rate limited (30 per minute per user).

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
-import { MED_KINDS, PERSISTENCE, medLogs, medications, symptomEntries, symptoms, type Db } from "@/db";
+import { MED_KINDS, PERSISTENCE, medLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
+import { checkPassword } from "./password";
 
 // Every function takes the userId from the session, never from request data, and scopes each query by it.
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -128,3 +129,23 @@ export const medLogsBetween = (db: Db, userId: string, from: Date, to: Date) =>
     .from(medLogs).innerJoin(medications, eq(medications.id, medLogs.medicationId))
     .where(and(eq(medLogs.userId, userId), gte(medLogs.takenAt, from), lt(medLogs.takenAt, to)))
     .orderBy(desc(medLogs.takenAt));
+
+/** Everything the user owns, for the JSON export. */
+export async function exportAll(db: Db, userId: string) {
+  const [user] = await db.select({ email: users.email, createdAt: users.createdAt }).from(users).where(eq(users.id, userId));
+  return {
+    exportedAt: new Date().toISOString(), user,
+    symptoms: await db.select().from(symptoms).where(eq(symptoms.userId, userId)),
+    entries: await db.select().from(symptomEntries).where(eq(symptomEntries.userId, userId)),
+    medications: await db.select().from(medications).where(eq(medications.userId, userId)),
+    medLogs: await db.select().from(medLogs).where(eq(medLogs.userId, userId)),
+  };
+}
+
+/** Requires the current password; cascades remove sessions, symptoms, entries, medications and logs. */
+export async function deleteAccount(db: Db, userId: string, password: unknown): Promise<Res> {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  if (!u || typeof password !== "string" || !(await checkPassword(u.passwordHash, password))) return { ok: false, error: "Wrong password." };
+  await db.delete(users).where(eq(users.id, userId));
+  return { ok: true, value: undefined };
+}

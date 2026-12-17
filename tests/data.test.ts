@@ -93,3 +93,24 @@ describe("archived references", () => {
     expect((await d.logMed(db, a, log)).ok).toBe(false);
   });
 });
+
+describe("export and delete account", () => {
+  it("exports only the user's own data and deletes everything on account removal", async () => {
+    const [{ id: c }] = await db.insert(schema.users).values({ email: "c@x.test", passwordHash: await (await import("@/lib/password")).hashPassword("long enough pw 1") }).returning({ id: schema.users.id });
+    const [s] = await d.listSymptoms(db, c);
+    await d.addEntry(db, c, entry(s.id));
+    await d.addSymptom(db, c, { name: "Mine" });
+    await d.addMed(db, c, { name: "M", dose: "1", unit: "mg", kind: "supplement" });
+    const x = await d.exportAll(db, c);
+    expect(x.user.email).toBe("c@x.test");
+    expect(x.entries).toHaveLength(1);
+    expect(x.symptoms.map((y) => y.name)).toEqual(["Mine"]); // presets are not user data
+    expect(JSON.stringify(x)).not.toContain("passwordHash");
+    expect((await d.exportAll(db, b)).entries).toHaveLength(0);
+    expect((await d.deleteAccount(db, c, "wrong")).ok).toBe(false);
+    expect((await d.deleteAccount(db, c, "long enough pw 1")).ok).toBe(true);
+    expect((await d.exportAll(db, c)).entries).toHaveLength(0);
+    expect((await d.listSymptoms(db, a)).length).toBeGreaterThan(0); // others untouched
+    expect(await d.getEntry(db, a, (await d.entriesBetween(db, a, ...day("2026-12-01")))[0].id)).toBeTruthy();
+  });
+});
