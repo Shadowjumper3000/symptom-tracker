@@ -1,0 +1,176 @@
+import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, medLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
+import { checkPassword } from "./password";
+import { REGION_IDS } from "./regions";
+
+// Every function takes the userId from the session, never from request data, and scopes each query by it.
+const text = (max: number) => z.string().trim().min(1).max(max);
+const note = z.string().trim().max(2000).transform((s) => s || null).nullish().transform((s) => s ?? null);
+const when = z.coerce.date().refine((d) => !isNaN(+d), "Invalid time");
+const score = z.coerce.number().int().min(0).max(10);
+const id = z.string().uuid();
+
+export const entrySchema = z.object({
+  symptomId: id, occurredAt: when, severity: z.coerce.number().int().min(1).max(10), // the UI scale is 1-10
+  pain: score.default(0), persistence: z.enum(PERSISTENCE).default("hours"),
+  painCharacter: z.enum(PAIN_CHARACTERS).or(z.literal("")).nullish().transform((s) => s || null),
+  // The form sends one comma-separated string; unknown ids are rejected, duplicates dropped.
+  regions: z.preprocess((v) => (typeof v === "string" ? v.split(",").filter(Boolean) : v ?? []), z.array(z.enum(REGION_IDS)).max(REGION_IDS.length)).transform((xs) => [...new Set(xs)]),
+  note,
+});
+// A checkbox sends "on" when ticked and nothing otherwise.
+export const symptomSchema = z.object({ name: text(80), isPain: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()) });
+export const medSchema = z.object({
+  name: text(80), dose: text(20).regex(/^\d+(\.\d+)?$/, "Dose must be a number"), unit: text(20), kind: z.enum(MED_KINDS),
+});
+export const medLogSchema = z.object({ medicationId: id, takenAt: when, dose: medSchema.shape.dose, note });
+
+export type Res<T = void> = { ok: true; value: T } | { ok: false; error: string };
+const fail = (e: z.ZodError): Res<never> => ({ ok: false, error: e.issues[0].message });
+const NOT_FOUND = { ok: false, error: "Not found." } as const;
+
+/** Presets plus the user's own, not archived (unless asked). */
+export const listSymptoms = (db: Db, userId: string, archived = false) =>
+  db.select().from(symptoms)
+    .where(and(or(isNull(symptoms.userId), eq(symptoms.userId, userId)), archived ? undefined : isNull(symptoms.archivedAt)))
+    .orderBy(asc(symptoms.name));
+
+const sameName = (name: string) => sql`lower(${symptoms.name}) = ${name.toLowerCase()}`;
+/** Creates a symptom, or returns the preset or own symptom with the same name (case-insensitive; an archived own one is restored). */
+export async function addSymptom(db: Db, userId: string, raw: unknown): Promise<Res<{ id: string; name: string; isPain: boolean }>> {
+  const p = symptomSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const [dup] = await db.select().from(symptoms).where(and(sameName(p.data.name), or(isNull(symptoms.userId), eq(symptoms.userId, userId))));
+  if (dup) {
+    if (dup.archivedAt && dup.userId === userId) await db.update(symptoms).set({ archivedAt: null }).where(eq(symptoms.id, dup.id));
+    return { ok: true, value: { id: dup.id, name: dup.name, isPain: dup.isPain } };
+  }
+  const [s] = await db.insert(symptoms).values({ userId, name: p.data.name, isPain: p.data.isPain }).returning();
+  return { ok: true, value: { id: s.id, name: s.name, isPain: s.isPain } };
+}
+export async function renameSymptom(db: Db, userId: string, symptomId: string, raw: unknown): Promise<Res> {
+  const p = symptomSchema.pick({ name: true }).safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const [dup] = await db.select({ id: symptoms.id }).from(symptoms).where(and(sameName(p.data.name), or(isNull(symptoms.userId), eq(symptoms.userId, userId))));
+  if (dup && dup.id !== symptomId) return { ok: false, error: "A symptom with that name already exists." };
+  const r = await db.update(symptoms).set({ name: p.data.name }).where(and(eq(symptoms.id, symptomId), eq(symptoms.userId, userId))).returning({ id: symptoms.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export async function archiveSymptom(db: Db, userId: string, symptomId: string, archive: boolean): Promise<Res> {
+  const r = await db.update(symptoms).set({ archivedAt: archive ? new Date() : null }).where(and(eq(symptoms.id, symptomId), eq(symptoms.userId, userId))).returning({ id: symptoms.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+
+async function symptomUsable(db: Db, userId: string, symptomId: string, allowArchived = false) {
+  const [s] = await db.select({ id: symptoms.id }).from(symptoms)
+    .where(and(eq(symptoms.id, symptomId), or(isNull(symptoms.userId), eq(symptoms.userId, userId)), allowArchived ? undefined : isNull(symptoms.archivedAt)));
+  return !!s;
+}
+
+export async function addEntry(db: Db, userId: string, raw: unknown): Promise<Res> {
+  const p = entrySchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  if (!(await symptomUsable(db, userId, p.data.symptomId))) return { ok: false, error: "Unknown symptom." };
+  await db.insert(symptomEntries).values({ ...p.data, userId });
+  return { ok: true, value: undefined };
+}
+export async function updateEntry(db: Db, userId: string, entryId: string, raw: unknown): Promise<Res> {
+  const p = entrySchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const cur = await getEntry(db, userId, entryId);
+  // An entry may keep a symptom that was archived later; changing to an archived one is not allowed.
+  if (!(await symptomUsable(db, userId, p.data.symptomId, cur?.symptomId === p.data.symptomId))) return { ok: false, error: "Unknown symptom." };
+  const r = await db.update(symptomEntries).set(p.data).where(and(eq(symptomEntries.id, entryId), eq(symptomEntries.userId, userId))).returning({ id: symptomEntries.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export async function deleteEntry(db: Db, userId: string, entryId: string): Promise<Res> {
+  const r = await db.delete(symptomEntries).where(and(eq(symptomEntries.id, entryId), eq(symptomEntries.userId, userId))).returning({ id: symptomEntries.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export const getEntry = async (db: Db, userId: string, entryId: string) =>
+  (await db.select().from(symptomEntries).where(and(eq(symptomEntries.id, entryId), eq(symptomEntries.userId, userId))))[0];
+
+export const entriesBetween = (db: Db, userId: string, from: Date, to: Date) =>
+  db.select({ id: symptomEntries.id, at: symptomEntries.occurredAt, symptom: symptoms.name, severity: symptomEntries.severity, pain: symptomEntries.pain, persistence: symptomEntries.persistence, painCharacter: symptomEntries.painCharacter, regions: symptomEntries.regions, note: symptomEntries.note })
+    .from(symptomEntries).innerJoin(symptoms, eq(symptoms.id, symptomEntries.symptomId))
+    .where(and(eq(symptomEntries.userId, userId), gte(symptomEntries.occurredAt, from), lt(symptomEntries.occurredAt, to)))
+    .orderBy(desc(symptomEntries.occurredAt));
+
+export const listMeds = (db: Db, userId: string) =>
+  db.select().from(medications).where(and(eq(medications.userId, userId), isNull(medications.archivedAt))).orderBy(asc(medications.name));
+
+export const listAllMeds = (db: Db, userId: string) =>
+  db.select().from(medications).where(eq(medications.userId, userId)).orderBy(asc(medications.name));
+
+export async function addMed(db: Db, userId: string, raw: unknown): Promise<Res> {
+  const p = medSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  await db.insert(medications).values({ ...p.data, userId });
+  return { ok: true, value: undefined };
+}
+export async function archiveMed(db: Db, userId: string, medId: string): Promise<Res> {
+  const r = await db.update(medications).set({ archivedAt: new Date() }).where(and(eq(medications.id, medId), eq(medications.userId, userId))).returning({ id: medications.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+
+async function medOwned(db: Db, userId: string, medId: string, allowArchived = false) {
+  const [m] = await db.select({ id: medications.id }).from(medications).where(and(eq(medications.id, medId), eq(medications.userId, userId), allowArchived ? undefined : isNull(medications.archivedAt)));
+  return !!m;
+}
+export async function logMed(db: Db, userId: string, raw: unknown): Promise<Res> {
+  const p = medLogSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  if (!(await medOwned(db, userId, p.data.medicationId))) return { ok: false, error: "Unknown medication." };
+  await db.insert(medLogs).values({ ...p.data, userId });
+  return { ok: true, value: undefined };
+}
+export async function updateMedLog(db: Db, userId: string, logId: string, raw: unknown): Promise<Res> {
+  const p = medLogSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const cur = await getMedLog(db, userId, logId);
+  if (!(await medOwned(db, userId, p.data.medicationId, cur?.medicationId === p.data.medicationId))) return { ok: false, error: "Unknown medication." };
+  const r = await db.update(medLogs).set(p.data).where(and(eq(medLogs.id, logId), eq(medLogs.userId, userId))).returning({ id: medLogs.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export async function deleteMedLog(db: Db, userId: string, logId: string): Promise<Res> {
+  const r = await db.delete(medLogs).where(and(eq(medLogs.id, logId), eq(medLogs.userId, userId))).returning({ id: medLogs.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export const getMedLog = async (db: Db, userId: string, logId: string) =>
+  (await db.select().from(medLogs).where(and(eq(medLogs.id, logId), eq(medLogs.userId, userId))))[0];
+
+export const medLogsBetween = (db: Db, userId: string, from: Date, to: Date) =>
+  db.select({ id: medLogs.id, at: medLogs.takenAt, name: medications.name, dose: medLogs.dose, unit: medications.unit, kind: medications.kind, note: medLogs.note })
+    .from(medLogs).innerJoin(medications, eq(medications.id, medLogs.medicationId))
+    .where(and(eq(medLogs.userId, userId), gte(medLogs.takenAt, from), lt(medLogs.takenAt, to)))
+    .orderBy(desc(medLogs.takenAt));
+
+/** Everything the user owns, for the JSON export. */
+export async function exportAll(db: Db, userId: string) {
+  const [user] = await db.select({ email: users.email, createdAt: users.createdAt }).from(users).where(eq(users.id, userId));
+  return {
+    exportedAt: new Date().toISOString(), user,
+    symptoms: await db.select().from(symptoms).where(eq(symptoms.userId, userId)),
+    entries: await db.select().from(symptomEntries).where(eq(symptomEntries.userId, userId)),
+    medications: await db.select().from(medications).where(eq(medications.userId, userId)),
+    medLogs: await db.select().from(medLogs).where(eq(medLogs.userId, userId)),
+  };
+}
+
+/** Requires the current password; cascades remove sessions, symptoms, entries, medications and logs. */
+export async function deleteAccount(db: Db, userId: string, password: unknown): Promise<Res> {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  if (!u || typeof password !== "string" || !(await checkPassword(u.passwordHash, password))) return { ok: false, error: "Wrong password." };
+  await db.delete(users).where(eq(users.id, userId));
+  return { ok: true, value: undefined };
+}
+
+/** Newest symptom entry and medication log, for the Today tiles. */
+export async function lastLogged(db: Db, userId: string) {
+  const [e] = await db.select({ at: symptomEntries.occurredAt, name: symptoms.name }).from(symptomEntries).innerJoin(symptoms, eq(symptoms.id, symptomEntries.symptomId))
+    .where(eq(symptomEntries.userId, userId)).orderBy(desc(symptomEntries.occurredAt)).limit(1);
+  const [m] = await db.select({ at: medLogs.takenAt, name: medications.name }).from(medLogs).innerJoin(medications, eq(medications.id, medLogs.medicationId))
+    .where(eq(medLogs.userId, userId)).orderBy(desc(medLogs.takenAt)).limit(1);
+  return { entry: e, med: m };
+}

@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+*.log
+*.sql
+*.dump
+/data/
+!drizzle/*.sql
+*.tsbuildinfo
+test-results/
+playwright-report/

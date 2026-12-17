@@ -1,0 +1,60 @@
+import { sql } from "drizzle-orm";
+import { pgTable, uuid, text, timestamp, integer, index, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(), // normalised (NFKC, lowercase)
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(), // sha256 of the cookie token; raw token is never stored
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const PERSISTENCE = ["brief", "hours", "all_day", "ongoing"] as const;
+export const PAIN_CHARACTERS = ["aching", "burning", "sharp", "stabbing", "throbbing", "dull", "cramping", "tingling"] as const;
+export const MED_KINDS = ["medication", "supplement"] as const;
+
+// userId null = system preset, visible to everyone and not editable.
+export const symptoms = pgTable("symptoms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  isPain: boolean("is_pain").notNull().default(false), // pain-type symptoms get the pain details and body map
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("symptoms_user_name").on(t.userId, sql`lower(${t.name})`)]); // case-insensitive per user
+
+export const symptomEntries = pgTable("symptom_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  symptomId: uuid("symptom_id").notNull().references(() => symptoms.id),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  severity: integer("severity").notNull(),
+  pain: integer("pain").notNull(),
+  persistence: text("persistence", { enum: PERSISTENCE }).notNull(),
+  painCharacter: text("pain_character", { enum: PAIN_CHARACTERS }),
+  regions: text("regions").array().notNull().default(sql`ARRAY[]::text[]`), // body region ids, see src/lib/regions.ts
+  note: text("note"),
+}, (t) => [index("entries_user_time").on(t.userId, t.occurredAt)]);
+
+export const medications = pgTable("medications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  dose: text("dose").notNull(), // default dose, free text number
+  unit: text("unit").notNull(),
+  kind: text("kind", { enum: MED_KINDS }).notNull(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+
+export const medLogs = pgTable("med_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  medicationId: uuid("medication_id").notNull().references(() => medications.id),
+  takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
+  dose: text("dose").notNull(),
+  note: text("note"),
+}, (t) => [index("medlogs_user_time").on(t.userId, t.takenAt)]);

@@ -1,0 +1,89 @@
+import { expect, test } from "@playwright/test";
+
+test("register, add symptom and medication, view chart, export CSV", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/register");
+  await page.getByLabel("Email").fill(`smoke-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("smoke test password 123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page).toHaveURL("/");
+
+  await page.goto("/symptoms");
+  await page.getByLabel("Name").first().fill("Smoke symptom");
+  await page.getByRole("button", { name: "Add symptom" }).click();
+  await expect(page.locator('input[value="Smoke symptom"]')).toBeVisible(); // shown in the rename field
+
+  await page.goto("/entry/new");
+  await page.getByLabel("Symptom").selectOption({ label: "Smoke symptom" });
+  await page.getByRole("slider", { name: "Severity" }).fill("7");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await expect(page.getByText("Smoke symptom: severity 7/10")).toBeVisible();
+
+  await page.goto("/meds");
+  await page.getByLabel("Name").fill("Smoke med");
+  await page.getByLabel("Usual dose").fill("10");
+  await page.getByLabel(/Unit/).fill("mg");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Log taken now" }).click();
+  await expect(page.getByText("Smoke med: 10 mg")).toBeVisible();
+
+  await page.goto("/insights");
+  await expect(page.locator(".recharts-surface").first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Smoke symptom" })).toBeVisible();
+  await expect(page.locator(".spark-cards .card").first()).toContainText("Smoke symptom");
+  await page.getByRole("link", { name: "7d" }).click();
+  await expect(page).toHaveURL(/from=/);
+  await page.goto("/meds");
+  await expect(page.locator(".cal-day.taken")).toHaveCount(1);
+  await expect(page.getByLabel("Smoke med: days taken")).toBeVisible();
+  await expect(page.locator("ul.adherence")).toContainText("Smoke med");
+
+  const csv = await page.request.get("/api/export/entries");
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()["content-disposition"]).toContain("attachment");
+  expect(await csv.text()).toContain('"Smoke symptom","7","0"');
+
+  // PWA basics
+  expect((await page.request.get("/manifest.webmanifest")).status()).toBe(200);
+  expect((await page.request.get("/sw.js")).status()).toBe(200);
+});
+
+test("anonymous export is refused", async ({ request }) => {
+  const r = await request.get("/api/export/json", { maxRedirects: 0 });
+  expect([307, 401]).toContain(r.status());
+});
+
+test("session survives a reload and a new page load", async ({ page }) => {
+  await page.goto("/register");
+  await page.getByLabel("Email").fill(`session-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("session test password 123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL("/");
+  await page.reload();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Check-In" })).toBeVisible();
+  await page.goto("/insights");
+  await expect(page).toHaveURL(/\/insights/);
+});
+
+for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 800 }]] as const) {
+  test(`shell: four destinations and add button (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/register");
+    await page.getByLabel("Email").fill(`shell-${name}-${Date.now()}@example.com`);
+    await page.getByLabel("Password").fill("shell test password 123");
+    await page.getByRole("button", { name: "Create account" }).click();
+    const nav = page.getByRole("navigation", { name: "Main" });
+    for (const t of ["Today", "Timeline", "Insights", "More"]) await expect(nav.getByRole("link", { name: t })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "New entry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Medications/ }).first()).toBeVisible();
+    await nav.getByRole("link", { name: "More" }).click();
+    await expect(page.getByRole("link", { name: "Account, data and delete" })).toBeVisible();
+    await nav.getByRole("link", { name: "Timeline" }).click();
+    await expect(page).toHaveURL(/\/timeline/);
+    await nav.getByRole("link", { name: "New entry" }).click();
+    await expect(page).toHaveURL(/\/entry\/new/);
+  });
+}
