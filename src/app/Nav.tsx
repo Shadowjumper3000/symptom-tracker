@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "./Icons";
+import { NavToggle } from "./NavToggle";
 
 const TABS = [["/", "Today", "today"], ["/timeline", "Timeline", "timeline"], ["/insights", "Insights", "insights"], ["/more", "More", "more"]] as const;
 
@@ -9,8 +10,9 @@ export function Nav({ email: _email }: { email?: string }) {
     <nav aria-label="Main">
       <Link className="fab" href="/entry/new" aria-label="New entry"><Icon name="plus" /><span className="fab-text">New entry</span></Link>
       {TABS.map(([href, label, icon]) => (
-        <Link key={href} className="tab" href={href}><Icon name={icon} /><span>{label}</span></Link>
+        <Link key={href} className="tab" href={href}><Icon name={icon} /><span className="tab-text">{label}</span></Link>
       ))}
+      <NavToggle />
     </nav>
   );
 }

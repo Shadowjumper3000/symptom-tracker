@@ -1,8 +1,11 @@
-import { OUTLINE, REGIONS, mirror, placed, regionLabel, visible } from "@/lib/regions";
+import { OUTLINE, REGIONS, mirror, placed, regionLabel, heatId, visible } from "@/lib/regions";
 import { ShapeEl } from "./Shape";
 
 /** Body heat map: colour by number of entries per region (classes heat-0..heat-5). Each region links to the region filter. */
 export function HeatMap({ counts, hrefFor, active }: { counts: Record<string, number>; hrefFor: (region: string) => string; active?: string }) {
+  const merged: Record<string, number> = {};
+  for (const [id, n] of Object.entries(counts)) merged[heatId(id)] = (merged[heatId(id)] ?? 0) + n;
+  counts = merged;
   const max = Math.max(1, ...Object.values(counts));
   return (
     <div className="bodymap heatmap">

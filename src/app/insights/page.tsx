@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { entriesBetween, medLogsBetween } from "@/lib/data";
 import { BUCKETS, correlation, dailySeries, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, summary, withMeds } from "@/lib/insights";
-import { REGIONS, REGION_IDS, regionLabel } from "@/lib/regions";
+import { ALL_REGIONS, REGION_IDS, regionLabel } from "@/lib/regions";
 import { currentUser } from "@/lib/session";
 import { HeatMap } from "../HeatMap";
 import { CountChart, MedOverlayChart, SeverityChart } from "../Charts";
@@ -30,7 +30,7 @@ export default async function Insights({ searchParams }: { searchParams: Promise
     <>
       <Nav email={user.email} />
       <h1>Insights</h1>
-      <RangeForm from={r.from} to={r.to} symptom={symptom} symptoms={names} region={region} regions={REGIONS.map((g) => ({ id: g.id, label: g.label }))} action="/insights" />
+      <RangeForm from={r.from} to={r.to} symptom={symptom} symptoms={names} region={region} regions={[...new Map(ALL_REGIONS.map((g) => [g.id, { id: g.id, label: g.label }])).values()]} action="/insights" />
       <p className="row" id="export">
         <a href={`/api/export/entries?${rangeQ}`}>Symptoms CSV</a>
         <a href={`/api/export/meds?${rangeQ}`}>Medications CSV</a>

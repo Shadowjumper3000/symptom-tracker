@@ -18,3 +18,13 @@ describe("regions", () => {
     expect(mirror({ k: "r", x: 10, y: 0, w: 20, h: 5 })).toMatchObject({ x: 90 });
   });
 });
+
+describe("head close-up", () => {
+  it("keeps body ids valid, adds head-only ids and detects headaches", async () => {
+    const { HEAD_REGIONS, isHeadSymptom, heatId } = await import("@/lib/regions");
+    for (const id of ["forehead", "temple_l", "occiput", "crown", "jaw", "neck", "upper_arm_l", "calf_r", "glute_l"]) expect(REGION_IDS).toContain(id);
+    expect(HEAD_REGIONS.every((g) => g.scope === "head")).toBe(true);
+    expect(isHeadSymptom("Migraine")).toBe(true); expect(isHeadSymptom("Tension head ache")).toBe(true); expect(isHeadSymptom("Knee pain")).toBe(false);
+    expect(heatId("occiput")).toBe("head"); expect(heatId("neck")).toBe("neck");
+  });
+});
