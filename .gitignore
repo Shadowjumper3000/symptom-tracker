@@ -7,3 +7,5 @@ node_modules/
 *.sql
 *.dump
 /data/
+!drizzle/*.sql
+*.tsbuildinfo

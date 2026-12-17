@@ -2,6 +2,31 @@
 
 Self-hosted symptom, medication and supplement tracker (installable web app) with charts and exports for doctors.
 
-Status: in planning. See the GitHub issues.
+Status: MVP in progress, see issue #1. Done so far: scaffold, accounts and login.
 
 This repo is public: never commit health data, `.env` files or credentials.
+
+## Run locally
+
+Requires Node 20+ and Docker.
+
+```sh
+cp .env.example .env        # then set POSTGRES_PASSWORD (and DATABASE_URL to match)
+docker compose up -d db
+npm ci && npm run dev       # http://localhost:3000, migrations run on first request
+```
+
+Full stack in containers: `docker compose up --build` (app on 127.0.0.1:3000).
+
+Checks: `npm run lint && npm run typecheck && npm test` (tests use an in-process Postgres, no database needed).
+
+## Accounts and security
+
+1. Email + password, argon2id hashes, min 12 / max 128 characters.
+2. Sessions: random token in an HttpOnly, SameSite=Lax, Secure cookie (`__Host-` prefix in production); only its SHA-256 is stored; 14-day expiry.
+3. Registration is closed once the first user exists. Set `ALLOW_REGISTRATION=true` to open it.
+4. Login is rate limited (per IP and per account), in memory. Set `TRUST_PROXY=true` only behind your own reverse proxy so `X-Forwarded-For` is trusted.
+5. CSRF: forms are Server Actions (POST only, cross-origin requests rejected by Next.js) plus SameSite=Lax.
+6. Headers set in `src/middleware.ts`: CSP with per-request nonce, HSTS, X-Frame-Options, Referrer-Policy, nosniff, Permissions-Policy.
+7. Password reset: no email flow. An admin resets it, which also revokes all sessions:
+   `DATABASE_URL=... npm run admin:reset-password -- user@example.com 'new long password'`
