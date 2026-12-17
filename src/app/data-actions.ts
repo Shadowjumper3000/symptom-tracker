@@ -14,7 +14,7 @@ async function ctx() {
 const fields = (f: FormData) => Object.fromEntries([...f].filter(([, v]) => typeof v === "string"));
 const done = (r: d.Res<unknown>, to: string): FormState => { if (!r.ok) return { error: r.error }; redirect(to); };
 const dayOf = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "");
-const back = (f: FormData) => `/?day=${dayOf(f.get("occurredAt") ?? f.get("takenAt"))}`;
+const back = (f: FormData) => `/timeline?day=${dayOf(f.get("occurredAt") ?? f.get("takenAt"))}`;
 
 export async function saveEntry(id: string | null, _: FormState, f: FormData): Promise<FormState> {
   const { db, uid } = await ctx();
@@ -23,7 +23,7 @@ export async function saveEntry(id: string | null, _: FormState, f: FormData): P
 export async function removeEntry(id: string, f: FormData) {
   const { db, uid } = await ctx();
   await d.deleteEntry(db, uid, id);
-  redirect(`/?day=${dayOf(f.get("day"))}`);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
 }
 export async function saveMedLog(id: string | null, _: FormState, f: FormData): Promise<FormState> {
   const { db, uid } = await ctx();
@@ -32,7 +32,7 @@ export async function saveMedLog(id: string | null, _: FormState, f: FormData): 
 export async function removeMedLog(id: string, f: FormData) {
   const { db, uid } = await ctx();
   await d.deleteMedLog(db, uid, id);
-  redirect(`/?day=${dayOf(f.get("day"))}`);
+  redirect(`/timeline?day=${dayOf(f.get("day"))}`);
 }
 export async function addSymptom(_: FormState, f: FormData): Promise<FormState> {
   const { db, uid } = await ctx();
@@ -66,7 +66,7 @@ export async function archiveMed(id: string) {
 export async function relogMed(id: string, dose: string) {
   const { db, uid } = await ctx();
   await d.logMed(db, uid, { medicationId: id, takenAt: new Date(), dose });
-  redirect("/");
+  redirect("/timeline");
 }
 
 export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormState> {

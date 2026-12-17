@@ -31,7 +31,7 @@ export default async function Insights({ searchParams }: { searchParams: Promise
       <Nav email={user.email} />
       <h1>Insights</h1>
       <RangeForm from={r.from} to={r.to} symptom={symptom} symptoms={names} region={region} regions={REGIONS.map((g) => ({ id: g.id, label: g.label }))} action="/insights" />
-      <p className="row">
+      <p className="row" id="export">
         <a href={`/api/export/entries?${rangeQ}`}>Symptoms CSV</a>
         <a href={`/api/export/meds?${rangeQ}`}>Medications CSV</a>
         <a href={`/report?${rangeQ}`}>Printable report</a>

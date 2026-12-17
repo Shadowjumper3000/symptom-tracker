@@ -56,11 +56,11 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
       await page.getByRole("link", { name: "Edit" }).first().click();
       await expect(page.getByRole("checkbox", { name: "Left knee, front view" })).toHaveAttribute("aria-checked", "true");
       await page.getByRole("button", { name: "Save" }).click();
-      await expect(page).toHaveURL(/\/\?day=/);
+      await expect(page).toHaveURL(/\/timeline\?day=/);
       await expect(page.getByText("Left knee, Lower back, Head")).toBeVisible();
 
       await page.reload();
-      await expect(page).toHaveURL(/\/\?day=/);
+      await expect(page).toHaveURL(/\/timeline\?day=/);
       await expect(page.getByText("Fake sore spot: severity 8/10")).toBeVisible();
 
       // Insights: heat map, region filter, region statistics.

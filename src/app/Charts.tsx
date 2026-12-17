@@ -12,7 +12,7 @@ export function SeverityChart({ data }: { data: Row[] }) {
         <XAxis dataKey="day" tickFormatter={(d: string) => d.slice(5)} />
         <YAxis yAxisId="s" domain={[0, 10]} />
         <Tooltip /><Legend />
-        <Line yAxisId="s" type="monotone" dataKey="severity" name="Severity" stroke="#0b6bcb" strokeWidth={2} connectNulls />
+        <Line yAxisId="s" type="monotone" dataKey="severity" name="Severity" stroke="#1f5a3d" strokeWidth={2} connectNulls />
         <Line yAxisId="s" type="monotone" dataKey="pain" name="Pain" stroke="#b00020" strokeWidth={2} strokeDasharray="5 3" connectNulls />
       </LineChart>
     </ResponsiveContainer>
@@ -29,7 +29,7 @@ export function MedOverlayChart({ data }: { data: Row[] }) {
         <YAxis yAxisId="m" orientation="right" allowDecimals={false} />
         <Tooltip /><Legend />
         <Bar yAxisId="m" dataKey="meds" name="Doses taken" fill="#9fb3c8" />
-        <Line yAxisId="s" type="monotone" dataKey="severity" name="Severity" stroke="#0b6bcb" strokeWidth={2} connectNulls />
+        <Line yAxisId="s" type="monotone" dataKey="severity" name="Severity" stroke="#1f5a3d" strokeWidth={2} connectNulls />
         <Line yAxisId="s" type="monotone" dataKey="pain" name="Pain" stroke="#b00020" strokeWidth={2} strokeDasharray="5 3" connectNulls />
       </ComposedChart>
     </ResponsiveContainer>
@@ -42,7 +42,7 @@ export function CountChart({ data, label }: { data: Count[]; label: string }) {
       <BarChart data={data}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip />
-        <Bar dataKey="count" name={label} fill="#0b6bcb" />
+        <Bar dataKey="count" name={label} fill="#1f5a3d" />
       </BarChart>
     </ResponsiveContainer>
   );
