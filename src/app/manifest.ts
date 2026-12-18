@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Symptom Tracker", short_name: "Symptoms", description: "Track symptoms, medications and supplements.",
+    name: "Health tracker", short_name: "Health", description: "Track symptoms, medications and supplements.",
     start_url: "/", scope: "/", display: "standalone", background_color: "#fbf5e9", theme_color: "#1f5a3d",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

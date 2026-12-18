@@ -1,4 +1,4 @@
-# symptom-tracker
+# Health tracker
 
 Self-hosted symptom, medication and supplement tracker (installable web app) with charts and exports for doctors.
 
