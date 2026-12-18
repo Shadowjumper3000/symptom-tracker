@@ -315,3 +315,20 @@ export async function lastLogged(db: Db, userId: string) {
   const [j] = await db.select({ at: journalEntries.occurredAt }).from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.occurredAt)).limit(1);
   return { entry: e, med: m, factor: f, mood: mo, measure: me, intake: n, journal: j };
 }
+
+export const waterSchema = z.object({
+  amountMl: z.number().int().min(1).max(5000),
+  at: z.coerce.date().refine((d) => !isNaN(+d), "Invalid time").optional(),
+  source: text(60).optional(),
+  clientId: text(100).optional(),
+});
+/** Remote water intake. A repeated clientId is a no-op (duplicate: true), so retries are safe. */
+export async function addWater(db: Db, userId: string, raw: unknown): Promise<Res<{ id: string | null; duplicate: boolean }>> {
+  const p = waterSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const { amountMl, at, source, clientId } = p.data;
+  const [row] = await db.insert(intakeLogs)
+    .values({ userId, kind: "water", name: source ?? "Water", amountMl, occurredAt: at ?? new Date(), clientId })
+    .onConflictDoNothing().returning({ id: intakeLogs.id });
+  return { ok: true, value: { id: row?.id ?? null, duplicate: !row } };
+}

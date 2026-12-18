@@ -104,7 +104,8 @@ export const intakeLogs = pgTable("intake_logs", {
   kind: text("kind", { enum: INTAKE_KINDS }).notNull(),
   name: text("name").notNull(),
   amountMl: integer("amount_ml"),
-}, (t) => [index("intake_user_time").on(t.userId, t.occurredAt)]);
+  clientId: text("client_id"), // optional id from a remote source; retries with the same id do not duplicate
+}, (t) => [index("intake_user_time").on(t.userId, t.occurredAt), uniqueIndex("intake_client_id").on(t.userId, t.clientId)]);
 
 export const journalEntries = pgTable("journal_entries", {
   id: uuid("id").primaryKey().defaultRandom(),
