@@ -4,7 +4,7 @@ import "./globals.css";
 import { PwaRegister } from "./PwaRegister";
 
 export const metadata: Metadata = {
-  title: "Symptom Tracker",
+  title: "Health tracker",
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Symptoms", statusBarStyle: "default" },
 };
