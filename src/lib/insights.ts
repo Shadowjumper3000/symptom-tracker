@@ -126,3 +126,30 @@ export function adherence(ms: M[], from: string, to: string) {
     return { name, taken, total, pct: Math.round((taken / total) * 100) };
   });
 }
+
+export type F = { at: Date; name: string };
+const pctChange = (a: number, b: number) => (a ? Math.round(((b - a) / a) * 100) : null);
+
+/** Per factor: average of daily average severity on symptom days with versus without the factor logged that day. Overlap, not cause; needs a day in both groups. */
+export function factorEffects(es: E[], fs: F[]) {
+  const daily = new Map<string, number[]>();
+  for (const e of es) daily.set(dayKey(e.at), [...(daily.get(dayKey(e.at)) ?? []), e.severity]);
+  const days = [...daily].map(([d, v]) => [d, avg(v)] as const);
+  return [...new Set(fs.map((f) => f.name))].sort().flatMap((name) => {
+    const on = new Set(fs.filter((f) => f.name === name).map((f) => dayKey(f.at)));
+    const w = days.filter(([d]) => on.has(d)).map(([, v]) => v), wo = days.filter(([d]) => !on.has(d)).map(([, v]) => v);
+    if (!w.length) return [];
+    const avgWith = avg(w), avgWithout = wo.length ? avg(wo) : null;
+    return [{ name, daysWith: w.length, daysWithout: wo.length, avgWith, avgWithout, effect: avgWithout === null ? null : pctChange(avgWithout, avgWith) }];
+  }).sort((x, y) => Math.abs(y.effect ?? 0) - Math.abs(x.effect ?? 0) || x.name.localeCompare(y.name));
+}
+
+/** Daily average of a numeric log, as sparkline points (index within the range, day, value). Empty days are skipped. */
+export function valueSeries(xs: { at: Date; v: number }[], from: string, to: string) {
+  const by = new Map<string, number[]>();
+  for (const x of xs) by.set(dayKey(x.at), [...(by.get(dayKey(x.at)) ?? []), x.v]);
+  const points: { i: number; day: string; v: number }[] = [];
+  let i = 0;
+  for (let d = from; d <= to; d = shiftDay(d, 1), i++) if (by.has(d)) points.push({ i, day: d, v: avg(by.get(d)!) });
+  return { points, total: i };
+}

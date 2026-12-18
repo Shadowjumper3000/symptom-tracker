@@ -173,6 +173,7 @@ a.chip.on { color: var(--accent-fg); background: var(--accent); border-color: va
 .spark-head h2 { margin: 0; font-size: 1.15rem; }
 svg.spark { width: 100%; height: 3.5rem; }
 svg.spark path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+svg.spark circle.trend { fill: var(--accent); }
 svg.spark circle.mild { fill: var(--sev-2); } svg.spark circle.moderate { fill: var(--sev-6); } svg.spark circle.severe { fill: var(--sev-9); }
 .day-card { margin: 0.75rem 0; }
 .day-card h2 { margin: 0.25rem 0 0.5rem; }

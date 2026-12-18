@@ -1,15 +1,16 @@
 import { redirect } from "next/navigation";
 import { shiftDay } from "@/lib/day";
 import { getDb } from "@/db";
-import { entriesBetween, medLogsBetween } from "@/lib/data";
-import { BUCKETS, correlation, dailySeries, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, sparkCards, summary, withMeds } from "@/lib/insights";
+import { entriesBetween, factorLogsBetween, measurementsBetween, medLogsBetween, moodLogsBetween } from "@/lib/data";
+import { BUCKETS, correlation, dailySeries, factorEffects, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, sparkCards, summary, valueSeries, withMeds } from "@/lib/insights";
 import { ALL_REGIONS, REGION_IDS, regionLabel } from "@/lib/regions";
 import { currentUser } from "@/lib/session";
 import { HeatMap } from "../HeatMap";
 import { CountChart, MedOverlayChart, SeverityChart } from "../Charts";
 import { Nav } from "../Nav";
 import { RangeForm } from "../RangeForm";
-import { Spark } from "../Spark";
+import { MEASURE_LABELS, MOODS } from "@/lib/mood";
+import { Spark, TrendSpark } from "../Spark";
 
 export default async function Insights({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; symptom?: string; region?: string }> }) {
   const user = await currentUser();
@@ -17,7 +18,13 @@ export default async function Insights({ searchParams }: { searchParams: Promise
   const q = await searchParams;
   const r = parseRange(q);
   const db = await getDb();
-  const [all, ms] = await Promise.all([entriesBetween(db, user.id, r.start, r.end), medLogsBetween(db, user.id, r.start, r.end)]);
+  const [all, ms, fl, mo, me] = await Promise.all([entriesBetween(db, user.id, r.start, r.end), medLogsBetween(db, user.id, r.start, r.end), factorLogsBetween(db, user.id, r.start, r.end), moodLogsBetween(db, user.id, r.start, r.end), measurementsBetween(db, user.id, r.start, r.end)]);
+  const trendOf = (v: { points: { v: number }[] }) => { const n = v.points.length; return n < 2 ? "Not enough data for a trend" : v.points[n - 1].v === v.points[0].v ? "Stable" : `${v.points[n - 1].v > v.points[0].v ? "Up" : "Down"} from ${v.points[0].v} to ${v.points[n - 1].v}`; };
+  const moodS = valueSeries(mo.map((x) => ({ at: x.at, v: x.mood })), r.from, r.to);
+  const measureGroups = [...new Map(me.map((x) => [x.kind === "custom" ? `custom:${x.label}` : x.kind, x])).values()].map((x) => {
+    const same = me.filter((y) => y.kind === x.kind && y.label === x.label);
+    return { key: x.kind + x.label, title: x.kind === "custom" ? x.label ?? "Custom" : x.kind === "blood_pressure" ? "Blood pressure (systolic)" : MEASURE_LABELS[x.kind], unit: x.unit, s: valueSeries(same.map((y) => ({ at: y.at, v: y.value })), r.from, r.to) };
+  });
   const names = [...new Set(all.map((e) => e.symptom))].sort();
   const symptom = q.symptom && names.includes(q.symptom) ? q.symptom : undefined;
   const bySymptom = symptom ? all.filter((e) => e.symptom === symptom) : all;
@@ -60,6 +67,21 @@ export default async function Insights({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
+          {(mo.length > 0 || measureGroups.length > 0) && (
+            <>
+              <h2>Mood and measurements</h2>
+              <ul className="spark-cards">
+                {mo.length > 0 && <li className="card"><div className="spark-head"><h2>Mood</h2><span className="badge">{moodS.points.length ? MOODS[Math.round(moodS.points.reduce((a, p) => a + p.v, 0) / moodS.points.length) - 1] : ""}</span></div><TrendSpark {...moodS} /><p className="hint">{mo.length} {mo.length === 1 ? "log" : "logs"} · {trendOf(moodS)}</p></li>}
+                {measureGroups.map((g) => <li key={g.key} className="card"><div className="spark-head"><h2>{g.title}</h2><span className="badge">{g.unit}</span></div><TrendSpark {...g.s} /><p className="hint">{trendOf(g.s)}</p></li>)}
+              </ul>
+            </>
+          )}
+          <h2>Factors and symptoms</h2>
+          <p className="hint">Average daily severity on symptom days with versus without a factor. Overlap, not cause.</p>
+          {factorEffects(es, fl).length === 0 ? <p className="hint">No factors logged on symptom days in this range.</p> : <div className="scroll"><table>
+            <thead><tr><th>Factor</th><th>Days with</th><th>Avg severity with</th><th>Days without</th><th>Avg severity without</th><th>Effect</th></tr></thead>
+            <tbody>{factorEffects(es, fl).map((f) => <tr key={f.name}><td>{f.name}</td><td>{f.daysWith}</td><td>{f.avgWith}</td><td>{f.daysWithout}</td><td>{f.avgWithout ?? "-"}</td><td>{f.effect === null ? "-" : f.effect === 0 ? "No change" : `${f.effect > 0 ? "+" : ""}${f.effect}%`}</td></tr>)}</tbody>
+          </table></div>}
           <h2>Severity and pain over time</h2>
           <SeverityChart data={series} />
           <h2>When it happens</h2>

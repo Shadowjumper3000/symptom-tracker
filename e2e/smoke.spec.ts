@@ -60,6 +60,11 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Smoke symptom" })).toBeVisible();
   await expect(page.locator(".spark-cards .card").first()).toContainText("Smoke symptom");
+  await expect(page.locator(".spark-cards .card", { hasText: "Mood" })).toContainText("Good");
+  await expect(page.locator(".spark-cards .card", { hasText: "Blood pressure" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Factors and symptoms" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Caffeine/ })).toBeVisible();
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/insights.png` : undefined, fullPage: true });
   await page.getByRole("link", { name: "7d" }).click();
   await expect(page).toHaveURL(/from=/);
   await page.goto("/meds");
