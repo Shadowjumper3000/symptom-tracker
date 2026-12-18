@@ -51,6 +51,14 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   await page.getByLabel("What").fill("Oatmeal");
   await page.getByRole("button", { name: "Log", exact: true }).click();
   await expect(page.getByText("Oatmeal")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /^Nutrition/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Water/ }).first()).toBeVisible();
+  await page.goto("/water/new");
+  await expect(page.getByRole("heading", { name: "Water" })).toBeVisible();
+  await page.getByLabel("Amount in ml").fill("300");
+  await page.getByRole("button", { name: "Log water" }).click();
+  await expect(page.getByText("300 ml")).toBeVisible();
   await page.goto("/journal/new");
   await page.getByLabel("Entry", { exact: true }).fill("Smoke journal text");
   await page.getByRole("button", { name: "Save entry" }).click();

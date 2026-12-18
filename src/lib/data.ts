@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { FACTOR_GROUPS, INTAKE_KINDS, MEASURE_KINDS, MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, factorLogs, factors, intakeLogs, journalEntries, measurements, medLogs, moodLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
 import { checkPassword } from "./password";
@@ -311,9 +311,10 @@ export async function lastLogged(db: Db, userId: string) {
     .where(eq(factorLogs.userId, userId)).orderBy(desc(factorLogs.occurredAt)).limit(1);
   const [mo] = await db.select({ at: moodLogs.occurredAt, mood: moodLogs.mood }).from(moodLogs).where(eq(moodLogs.userId, userId)).orderBy(desc(moodLogs.occurredAt)).limit(1);
   const [me] = await db.select({ at: measurements.occurredAt, kind: measurements.kind, label: measurements.label }).from(measurements).where(eq(measurements.userId, userId)).orderBy(desc(measurements.occurredAt)).limit(1);
-  const [n] = await db.select({ at: intakeLogs.occurredAt, name: intakeLogs.name }).from(intakeLogs).where(eq(intakeLogs.userId, userId)).orderBy(desc(intakeLogs.occurredAt)).limit(1);
+  const [n] = await db.select({ at: intakeLogs.occurredAt, name: intakeLogs.name }).from(intakeLogs).where(and(eq(intakeLogs.userId, userId), ne(intakeLogs.kind, "water"))).orderBy(desc(intakeLogs.occurredAt)).limit(1);
+  const [w] = await db.select({ at: intakeLogs.occurredAt, amountMl: intakeLogs.amountMl }).from(intakeLogs).where(and(eq(intakeLogs.userId, userId), eq(intakeLogs.kind, "water"))).orderBy(desc(intakeLogs.occurredAt)).limit(1);
   const [j] = await db.select({ at: journalEntries.occurredAt }).from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.occurredAt)).limit(1);
-  return { entry: e, med: m, factor: f, mood: mo, measure: me, intake: n, journal: j };
+  return { entry: e, med: m, factor: f, mood: mo, measure: me, intake: n, water: w, journal: j };
 }
 
 export const waterSchema = z.object({
