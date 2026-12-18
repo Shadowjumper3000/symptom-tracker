@@ -75,7 +75,7 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   const csv = await page.request.get("/api/export/entries");
   expect(csv.status()).toBe(200);
   expect(csv.headers()["content-disposition"]).toContain("attachment");
-  expect(await csv.text()).toContain('"Smoke symptom","7","0"');
+  expect(await csv.text()).toContain('"Smoke symptom","7","7"');
 
   // PWA basics
   expect((await page.request.get("/manifest.webmanifest")).status()).toBe(200);

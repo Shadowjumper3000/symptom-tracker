@@ -58,7 +58,7 @@ describe("symptoms and entries", () => {
     const [s] = await d.listSymptoms(db, a);
     expect((await d.addEntry(db, a, { symptomId: s.id, occurredAt: "2026-12-05T10:00:00Z", severity: "4", painCharacter: "sharp" })).ok).toBe(true);
     const [e] = await d.entriesBetween(db, a, ...day("2026-12-05"));
-    expect([e.pain, e.persistence, e.painCharacter]).toEqual([0, "hours", "sharp"]);
+    expect([e.pain, e.persistence, e.painCharacter]).toEqual([4, "hours", "sharp"]) // pain follows severity;
     expect((await d.addEntry(db, a, entry(s.id, { painCharacter: "wobbly" }))).ok).toBe(false);
     expect((await d.addEntry(db, a, entry(s.id, { severity: 0 }))).ok).toBe(false);
   });
