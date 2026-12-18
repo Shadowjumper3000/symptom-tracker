@@ -21,6 +21,9 @@ services:
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       TZ: ${TZ:-UTC}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     ports: ["127.0.0.1:3000:3000"] # reach it through the reverse proxy, not directly
 volumes:
   pgdata:

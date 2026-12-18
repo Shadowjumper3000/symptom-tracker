@@ -53,3 +53,13 @@ git pull && docker compose up -d --build
 1. Forgot a password: the reset script runs from a checkout (Node 20) against the database, so temporarily publish the db port to localhost (`ports: ["127.0.0.1:5432:5432"]` on `db`), then run `DATABASE_URL=postgres://symptom:<pw>@127.0.0.1:5432/symptom npm run admin:reset-password -- user@example.com 'new long password'` and remove the port again.
 2. Open registration for a family member: set `ALLOW_REGISTRATION=true`, `docker compose up -d`, register, set it back to `false`.
 3. Logs contain no health data; `docker compose logs app`.
+
+## Reminders (Web Push)
+
+Off until all three of `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` are set (the `/reminders` page then shows a notice). Generate the key pair once and keep it: changing it invalidates every device's subscription.
+
+```sh
+npx web-push generate-vapid-keys
+```
+
+Set `VAPID_SUBJECT=mailto:you@example.com`, put all three in `.env` and restart. The app checks for due reminders every minute in-process (one replica only). Times are Europe/Berlin and DST-correct. On iOS, the PWA must be added to the Home Screen (iOS 16.4+).

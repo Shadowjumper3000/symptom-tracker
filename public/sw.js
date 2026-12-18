@@ -17,3 +17,12 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; })));
   }
 });
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { /* plain-text or empty payload */ }
+  e.waitUntil(self.registration.showNotification(d.title || "Health tracker", { body: d.body || "Time to log how you feel.", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "reminder" }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((cs) => (cs.length ? cs[0].focus() : self.clients.openWindow("/"))));
+});

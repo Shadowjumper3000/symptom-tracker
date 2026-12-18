@@ -5,7 +5,7 @@ import { Icon } from "../Icons";
 import { Nav } from "../Nav";
 
 const LINKS = [
-  ["/meds", "Medications", "med"], ["/symptoms", "Symptoms", "list"], ["/insights#export", "Export and report", "export"], ["/account", "Account, data and delete", "account"],
+  ["/meds", "Medications", "med"], ["/symptoms", "Symptoms", "list"], ["/insights#export", "Export and report", "export"], ["/reminders", "Reminders", "list"], ["/account", "Account, data and delete", "account"],
 ] as const;
 
 export default async function More() {

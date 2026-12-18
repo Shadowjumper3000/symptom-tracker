@@ -123,3 +123,25 @@ export const apiKeys = pgTable("api_keys", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
+
+// One row per browser/device a user enabled notifications on. The endpoint is a bearer URL; dead ones are deleted on 404/410.
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("push_subs_user").on(t.userId)]);
+
+// timeOfDay is Europe/Berlin wall-clock "HH:MM"; nextFireAt is the precomputed UTC instant of the next fire.
+export const reminders = pgTable("reminders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  label: text("label"), // null = the default text
+  timeOfDay: text("time_of_day").notNull(),
+  repeatDaily: boolean("repeat_daily").notNull().default(true),
+  enabled: boolean("enabled").notNull().default(true),
+  isDefault: boolean("is_default").notNull().default(false), // the built-in 08:00 reminder
+  nextFireAt: timestamp("next_fire_at", { withTimezone: true }).notNull(),
+}, (t) => [index("reminders_due").on(t.enabled, t.nextFireAt), index("reminders_user").on(t.userId)]);
