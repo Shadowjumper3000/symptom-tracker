@@ -110,7 +110,7 @@ test("anonymous export is refused", async ({ request }) => {
   expect([307, 401]).toContain(r.status());
 });
 
-test("session survives a reload and a new page load", async ({ page }) => {
+test("session survives a reload; weight tile and check-in order", async ({ page }) => {
   await page.goto("/register");
   await page.getByLabel("Email").fill(`session-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("session test password 123");
@@ -121,6 +121,35 @@ test("session survives a reload and a new page load", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Check-In" })).toBeVisible();
   await page.goto("/insights");
   await expect(page).toHaveURL(/\/insights/);
+
+  // Weight tile and editable check-in order. Reuses this user: sign-up is limited to 10 per hour per IP across the e2e run.
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Weight/ }).first().click();
+  await page.getByLabel("Weight (kg)").fill("72.5");
+  await page.getByRole("button", { name: "Log weight" }).click();
+  await expect(page.getByText("72.5 kg")).toBeVisible();
+
+  for (const [name, size] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 800 }]] as const) {
+  await page.setViewportSize(size);
+  const titles = () => page.locator(".tile strong").allTextContents();
+  await page.goto("/");
+  expect((await titles())[0]).toBe("Symptoms");
+  const shot = (n: string) => page.screenshot({ path: `test-results/${n}-${name}.png`, fullPage: true });
+  await shot("checkin");
+  await page.getByRole("link", { name: "Edit order" }).click();
+  await expect(page.getByRole("button", { name: "Move Symptoms later" })).toBeVisible();
+  await shot("checkin-edit");
+  await page.getByRole("button", { name: "Move Symptoms later" }).click();
+  await expect(page.getByRole("button", { name: "Move Symptoms earlier" })).toBeEnabled(); // action finished
+  await page.getByRole("link", { name: "Done" }).click();
+  expect((await titles())[1]).toBe("Symptoms");
+  await page.reload();
+  expect((await titles())[1]).toBe("Symptoms");
+  await page.goto("/?edit=1");
+  await page.getByRole("button", { name: "Reset to default" }).click();
+  await expect(page.getByRole("button", { name: "Move Symptoms earlier" })).toBeDisabled(); // Symptoms is first again
+  expect((await titles())[0]).toBe("Symptoms");
+  }
 });
 
 for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 800 }]] as const) {

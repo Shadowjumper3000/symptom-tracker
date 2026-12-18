@@ -197,3 +197,4 @@ ul.adherence progress { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 0
 .chip-check span { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; font-weight: 700; background: var(--card); border: 2px solid var(--line); border-radius: 999px; }
 .chip-check input:checked + span { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
 .chip-check input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tile-move { display: flex; gap: 0.5rem; margin-top: auto; } .tile-move form { margin: 0; } .tile-move button { min-width: 44px; min-height: 44px; }

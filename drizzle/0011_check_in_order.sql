@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "check_in_order" text;

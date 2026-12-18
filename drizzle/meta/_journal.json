@@ -78,6 +78,13 @@
       "when": 1797589446122,
       "tag": "0010_web_push_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797590563053,
+      "tag": "0011_check_in_order",
+      "breakpoints": true
     }
   ]
 }
