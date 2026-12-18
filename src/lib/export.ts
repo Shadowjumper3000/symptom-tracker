@@ -16,3 +16,9 @@ export const factorsCsv = (fs: { at: Date; name: string; group: string }[]) =>
   [row(["time", "factor", "group"]), ...fs.map((f) => row([f.at, f.name, f.group]))].join("\r\n") + "\r\n";
 export const moodCsv = (ms: { at: Date; mood: number; note: string | null }[]) =>
   [row(["time", "mood", "note"]), ...ms.map((m) => row([m.at, m.mood, m.note]))].join("\r\n") + "\r\n";
+export const measurementsCsv = (ms: { at: Date; kind: string; label: string | null; value: number; value2: number | null; unit: string }[]) =>
+  [row(["time", "kind", "label", "value", "value2", "unit"]), ...ms.map((m) => row([m.at, m.kind, m.label, m.value, m.value2, m.unit]))].join("\r\n") + "\r\n";
+export const intakeCsv = (xs: { at: Date; kind: string; name: string; amountMl: number | null }[]) =>
+  [row(["time", "kind", "name", "amount_ml"]), ...xs.map((x) => row([x.at, x.kind, x.name, x.amountMl]))].join("\r\n") + "\r\n";
+export const journalCsv = (xs: { at: Date; body: string }[]) =>
+  [row(["time", "text"]), ...xs.map((x) => row([x.at, x.body]))].join("\r\n") + "\r\n";

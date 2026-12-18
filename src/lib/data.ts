@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { FACTOR_GROUPS, MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, factorLogs, factors, medLogs, moodLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
+import { FACTOR_GROUPS, INTAKE_KINDS, MEASURE_KINDS, MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, factorLogs, factors, intakeLogs, journalEntries, measurements, medLogs, moodLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
 import { checkPassword } from "./password";
+import { MEASURE_UNITS } from "./mood";
 import { REGION_IDS } from "./regions";
 
 // Every function takes the userId from the session, never from request data, and scopes each query by it.
@@ -30,6 +31,21 @@ export const factorSchema = z.object({ name: text(40), group: z.enum(FACTOR_GROU
 // The form sends the ticked chips as repeated "factorIds" fields; `newFactor` is an optional own chip typed in.
 export const factorLogSchema = z.object({ factorIds: z.array(id).max(30), newFactor: z.string().trim().max(40).optional(), occurredAt: when });
 export const moodSchema = z.object({ mood: z.coerce.number().int().min(1).max(5), occurredAt: when, note });
+
+const num = z.coerce.number().finite().min(0).max(100000);
+export const measurementSchema = z.object({
+  kind: z.enum(MEASURE_KINDS), occurredAt: when, value: num,
+  value2: z.preprocess((v) => (v === "" || v == null ? null : v), num.nullable()),
+  label: z.string().trim().max(40).optional(), unit: z.string().trim().max(20).optional(),
+}).superRefine((m, ctx) => {
+  if (m.kind === "blood_pressure" && m.value2 == null) ctx.addIssue({ code: "custom", message: "Enter both blood pressure numbers." });
+  if (m.kind === "custom" && (!m.label || !m.unit)) ctx.addIssue({ code: "custom", message: "A custom measurement needs a name and a unit." });
+});
+export const intakeSchema = z.object({
+  kind: z.enum(INTAKE_KINDS), name: text(60), occurredAt: when,
+  amountMl: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(1).max(10000).nullable()),
+});
+export const journalSchema = z.object({ body: text(5000), occurredAt: when });
 
 export type Res<T = void> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (e: z.ZodError): Res<never> => ({ ok: false, error: e.issues[0].message });
@@ -213,6 +229,52 @@ export const moodLogsBetween = (db: Db, userId: string, from: Date, to: Date) =>
     .where(and(eq(moodLogs.userId, userId), gte(moodLogs.occurredAt, from), lt(moodLogs.occurredAt, to)))
     .orderBy(desc(moodLogs.occurredAt));
 
+export async function logMeasurement(db: Db, userId: string, raw: unknown): Promise<Res> {
+  const p = measurementSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const m = p.data, custom = m.kind === "custom";
+  await db.insert(measurements).values({ userId, occurredAt: m.occurredAt, kind: m.kind, value: m.value, value2: m.kind === "blood_pressure" ? m.value2 : null, label: custom ? m.label : null, unit: m.kind === "custom" ? m.unit! : MEASURE_UNITS[m.kind] });
+  return { ok: true, value: undefined };
+}
+export async function deleteMeasurement(db: Db, userId: string, logId: string): Promise<Res> {
+  const r = await db.delete(measurements).where(and(eq(measurements.id, logId), eq(measurements.userId, userId))).returning({ id: measurements.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export const measurementsBetween = (db: Db, userId: string, from: Date, to: Date) =>
+  db.select({ id: measurements.id, at: measurements.occurredAt, kind: measurements.kind, label: measurements.label, value: measurements.value, value2: measurements.value2, unit: measurements.unit }).from(measurements)
+    .where(and(eq(measurements.userId, userId), gte(measurements.occurredAt, from), lt(measurements.occurredAt, to)))
+    .orderBy(desc(measurements.occurredAt));
+
+export async function logIntake(db: Db, userId: string, raw: unknown): Promise<Res> {
+  const p = intakeSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  await db.insert(intakeLogs).values({ ...p.data, userId });
+  return { ok: true, value: undefined };
+}
+export async function deleteIntake(db: Db, userId: string, logId: string): Promise<Res> {
+  const r = await db.delete(intakeLogs).where(and(eq(intakeLogs.id, logId), eq(intakeLogs.userId, userId))).returning({ id: intakeLogs.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export const intakeBetween = (db: Db, userId: string, from: Date, to: Date) =>
+  db.select({ id: intakeLogs.id, at: intakeLogs.occurredAt, kind: intakeLogs.kind, name: intakeLogs.name, amountMl: intakeLogs.amountMl }).from(intakeLogs)
+    .where(and(eq(intakeLogs.userId, userId), gte(intakeLogs.occurredAt, from), lt(intakeLogs.occurredAt, to)))
+    .orderBy(desc(intakeLogs.occurredAt));
+
+export async function addJournal(db: Db, userId: string, raw: unknown): Promise<Res> {
+  const p = journalSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  await db.insert(journalEntries).values({ ...p.data, userId });
+  return { ok: true, value: undefined };
+}
+export async function deleteJournal(db: Db, userId: string, logId: string): Promise<Res> {
+  const r = await db.delete(journalEntries).where(and(eq(journalEntries.id, logId), eq(journalEntries.userId, userId))).returning({ id: journalEntries.id });
+  return r.length ? { ok: true, value: undefined } : NOT_FOUND;
+}
+export const journalBetween = (db: Db, userId: string, from: Date, to: Date) =>
+  db.select({ id: journalEntries.id, at: journalEntries.occurredAt, body: journalEntries.body }).from(journalEntries)
+    .where(and(eq(journalEntries.userId, userId), gte(journalEntries.occurredAt, from), lt(journalEntries.occurredAt, to)))
+    .orderBy(desc(journalEntries.occurredAt));
+
 /** Everything the user owns, for the JSON export. */
 export async function exportAll(db: Db, userId: string) {
   const [user] = await db.select({ email: users.email, createdAt: users.createdAt }).from(users).where(eq(users.id, userId));
@@ -225,10 +287,13 @@ export async function exportAll(db: Db, userId: string) {
     factors: await db.select().from(factors).where(eq(factors.userId, userId)),
     factorLogs: await db.select().from(factorLogs).where(eq(factorLogs.userId, userId)),
     moodLogs: await db.select().from(moodLogs).where(eq(moodLogs.userId, userId)),
+    measurements: await db.select().from(measurements).where(eq(measurements.userId, userId)),
+    intakeLogs: await db.select().from(intakeLogs).where(eq(intakeLogs.userId, userId)),
+    journalEntries: await db.select().from(journalEntries).where(eq(journalEntries.userId, userId)),
   };
 }
 
-/** Requires the current password; cascades remove sessions, symptoms, entries, medications, factors, mood and logs. */
+/** Requires the current password; cascades remove sessions, symptoms, entries, medications, factors, mood, measurements, intake, journal and logs. */
 export async function deleteAccount(db: Db, userId: string, password: unknown): Promise<Res> {
   const [u] = await db.select().from(users).where(eq(users.id, userId));
   if (!u || typeof password !== "string" || !(await checkPassword(u.passwordHash, password))) return { ok: false, error: "Wrong password." };
@@ -236,7 +301,7 @@ export async function deleteAccount(db: Db, userId: string, password: unknown): 
   return { ok: true, value: undefined };
 }
 
-/** Newest symptom entry, medication, factor and mood log, for the Today tiles. */
+/** Newest log of each type, for the Today tiles. */
 export async function lastLogged(db: Db, userId: string) {
   const [e] = await db.select({ at: symptomEntries.occurredAt, name: symptoms.name }).from(symptomEntries).innerJoin(symptoms, eq(symptoms.id, symptomEntries.symptomId))
     .where(eq(symptomEntries.userId, userId)).orderBy(desc(symptomEntries.occurredAt)).limit(1);
@@ -245,5 +310,8 @@ export async function lastLogged(db: Db, userId: string) {
   const [f] = await db.select({ at: factorLogs.occurredAt, name: factors.name }).from(factorLogs).innerJoin(factors, eq(factors.id, factorLogs.factorId))
     .where(eq(factorLogs.userId, userId)).orderBy(desc(factorLogs.occurredAt)).limit(1);
   const [mo] = await db.select({ at: moodLogs.occurredAt, mood: moodLogs.mood }).from(moodLogs).where(eq(moodLogs.userId, userId)).orderBy(desc(moodLogs.occurredAt)).limit(1);
-  return { entry: e, med: m, factor: f, mood: mo };
+  const [me] = await db.select({ at: measurements.occurredAt, kind: measurements.kind, label: measurements.label }).from(measurements).where(eq(measurements.userId, userId)).orderBy(desc(measurements.occurredAt)).limit(1);
+  const [n] = await db.select({ at: intakeLogs.occurredAt, name: intakeLogs.name }).from(intakeLogs).where(eq(intakeLogs.userId, userId)).orderBy(desc(intakeLogs.occurredAt)).limit(1);
+  const [j] = await db.select({ at: journalEntries.occurredAt }).from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.occurredAt)).limit(1);
+  return { entry: e, med: m, factor: f, mood: mo, measure: me, intake: n, journal: j };
 }

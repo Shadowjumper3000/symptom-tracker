@@ -50,6 +50,13 @@
       "when": 1797548853865,
       "tag": "0006_seed_factors",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797550689118,
+      "tag": "0007_measurements_nutrition_journal",
+      "breakpoints": true
     }
   ]
 }

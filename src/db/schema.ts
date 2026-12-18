@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, uuid, text, timestamp, integer, index, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, integer, doublePrecision, index, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -17,6 +17,8 @@ export const sessions = pgTable("sessions", {
 export const PERSISTENCE = ["brief", "hours", "all_day", "ongoing"] as const;
 export const PAIN_CHARACTERS = ["aching", "burning", "sharp", "stabbing", "throbbing", "dull", "cramping", "tingling"] as const;
 export const MED_KINDS = ["medication", "supplement"] as const;
+export const MEASURE_KINDS = ["temperature", "pulse", "blood_pressure", "weight", "custom"] as const;
+export const INTAKE_KINDS = ["meal", "drink", "water"] as const;
 export const FACTOR_GROUPS = ["general", "weather"] as const;
 
 // userId null = system preset, visible to everyone and not editable.
@@ -83,3 +85,30 @@ export const moodLogs = pgTable("mood_logs", {
   mood: integer("mood").notNull(), // 1 (very low) to 5 (very good)
   note: text("note"),
 }, (t) => [index("moodlogs_user_time").on(t.userId, t.occurredAt)]);
+
+export const measurements = pgTable("measurements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  kind: text("kind", { enum: MEASURE_KINDS }).notNull(),
+  label: text("label"), // name of a custom measurement
+  value: doublePrecision("value").notNull(), // systolic for blood pressure
+  value2: doublePrecision("value2"), // diastolic for blood pressure
+  unit: text("unit").notNull(),
+}, (t) => [index("measurements_user_time").on(t.userId, t.occurredAt)]);
+
+export const intakeLogs = pgTable("intake_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  kind: text("kind", { enum: INTAKE_KINDS }).notNull(),
+  name: text("name").notNull(),
+  amountMl: integer("amount_ml"),
+}, (t) => [index("intake_user_time").on(t.userId, t.occurredAt)]);
+
+export const journalEntries = pgTable("journal_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  body: text("body").notNull(),
+}, (t) => [index("journal_user_time").on(t.userId, t.occurredAt)]);

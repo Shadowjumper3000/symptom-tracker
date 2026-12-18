@@ -165,6 +165,35 @@ describe("factors and mood", () => {
   });
 });
 
+describe("measurements, nutrition, journal", () => {
+  const at = "2026-12-06T10:00:00Z";
+  it("validates and stores measurements with fixed units, per user", async () => {
+    expect((await d.logMeasurement(db, a, { kind: "blood_pressure", value: "120", occurredAt: at })).ok).toBe(false);
+    expect((await d.logMeasurement(db, a, { kind: "custom", value: "3", occurredAt: at })).ok).toBe(false);
+    expect((await d.logMeasurement(db, a, { kind: "blood_pressure", value: "120", value2: "80", occurredAt: at })).ok).toBe(true);
+    expect((await d.logMeasurement(db, a, { kind: "temperature", value: "36.8", value2: "", occurredAt: at, unit: "x" })).ok).toBe(true);
+    const ms = await d.measurementsBetween(db, a, ...day("2026-12-06"));
+    expect(ms.map((m) => m.unit).sort()).toEqual(["mmHg", "°C"]);
+    expect(await d.measurementsBetween(db, b, ...day("2026-12-06"))).toHaveLength(0);
+    expect((await d.deleteMeasurement(db, b, ms[0].id)).ok).toBe(false);
+    expect((await d.deleteMeasurement(db, a, ms[0].id)).ok).toBe(true);
+  });
+  it("logs intake and journal, per user", async () => {
+    expect((await d.logIntake(db, a, { kind: "water", name: "Water", amountMl: "250", occurredAt: at })).ok).toBe(true);
+    expect((await d.logIntake(db, a, { kind: "meal", name: "", occurredAt: at })).ok).toBe(false);
+    expect((await d.addJournal(db, a, { body: "  ", occurredAt: at })).ok).toBe(false);
+    expect((await d.addJournal(db, a, { body: "Slept badly", occurredAt: at })).ok).toBe(true);
+    const [n] = await d.intakeBetween(db, a, ...day("2026-12-06"));
+    const [j] = await d.journalBetween(db, a, ...day("2026-12-06"));
+    expect(n.amountMl).toBe(250);
+    expect(await d.journalBetween(db, b, ...day("2026-12-06"))).toHaveLength(0);
+    expect((await d.deleteIntake(db, b, n.id)).ok).toBe(false);
+    expect((await d.deleteJournal(db, b, j.id)).ok).toBe(false);
+    expect((await d.deleteIntake(db, a, n.id)).ok).toBe(true);
+    expect((await d.deleteJournal(db, a, j.id)).ok).toBe(true);
+  });
+});
+
 describe("export and delete account", () => {
   it("exports only the user's own data and deletes everything on account removal", async () => {
     const [{ id: c }] = await db.insert(schema.users).values({ email: "c@x.test", passwordHash: await (await import("@/lib/password")).hashPassword("long enough pw 1") }).returning({ id: schema.users.id });
@@ -174,7 +203,11 @@ describe("export and delete account", () => {
     await d.addMed(db, c, { name: "M", dose: "1", unit: "mg", kind: "supplement" });
     await d.logMood(db, c, { mood: 3, occurredAt: "2026-12-01T10:00:00Z" });
     await d.logFactors(db, c, { factorIds: [], newFactor: "Own chip", occurredAt: "2026-12-01T10:00:00Z" });
+    await d.logMeasurement(db, c, { kind: "weight", value: 70, occurredAt: "2026-12-01T10:00:00Z" });
+    await d.logIntake(db, c, { kind: "meal", name: "Lunch", occurredAt: "2026-12-01T10:00:00Z" });
+    await d.addJournal(db, c, { body: "Note", occurredAt: "2026-12-01T10:00:00Z" });
     const x = await d.exportAll(db, c);
+    expect([x.measurements.length, x.intakeLogs.length, x.journalEntries.length]).toEqual([1, 1, 1]);
     expect(x.moodLogs).toHaveLength(1);
     expect(x.user.email).toBe("c@x.test");
     expect(x.entries).toHaveLength(1);
@@ -186,6 +219,9 @@ describe("export and delete account", () => {
     expect((await d.exportAll(db, c)).entries).toHaveLength(0);
     expect((await d.moodLogsBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
     expect((await d.factorLogsBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
+    expect((await d.measurementsBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
+    expect((await d.intakeBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
+    expect((await d.journalBetween(db, c, ...day("2026-12-01")))).toHaveLength(0);
     expect((await d.listSymptoms(db, a)).length).toBeGreaterThan(0); // others untouched
     expect(await d.getEntry(db, a, (await d.entriesBetween(db, a, ...day("2026-12-01")))[0].id)).toBeTruthy();
   });
