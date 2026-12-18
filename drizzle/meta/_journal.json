@@ -57,6 +57,13 @@
       "when": 1797550689118,
       "tag": "0007_measurements_nutrition_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797587197961,
+      "tag": "0008_water_client_id",
+      "breakpoints": true
     }
   ]
 }

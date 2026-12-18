@@ -54,3 +54,17 @@ Open the site over HTTPS in Chrome, Edge or Safari and choose "Install app" / "A
 ## End-to-end test
 
 `npx playwright install chromium && npm run e2e` (needs `DATABASE_URL` pointing at an empty Postgres; CI uses a service container). It registers, adds a symptom and a medication, views the charts and downloads a CSV.
+
+## Water intake API
+
+Off unless `WATER_API_TOKEN` is set (long random string; the endpoint returns 404 without it). Entries go to the only user, or to `WATER_API_EMAIL` if several exist. Rate limited to 60 requests per minute per IP (set `TRUST_PROXY` behind a proxy).
+
+```sh
+# add 250 ml; `at` (ISO time), `source` and `clientId` are optional. Resending the same clientId is ignored.
+curl -X POST https://your.host/api/water -H "Authorization: Bearer $WATER_API_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"amountMl":250,"source":"bottle","clientId":"2026-12-18-0900"}'
+# 201 {"id":"...","duplicate":false}; a repeat gives 200 {"id":null,"duplicate":true}
+
+# read entries and daily totals (inclusive server-local days, default today, max 366 days)
+curl "https://your.host/api/water?from=2026-12-01&to=2026-12-18" -H "Authorization: Bearer $WATER_API_TOKEN"
+```
