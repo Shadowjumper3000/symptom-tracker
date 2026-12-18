@@ -17,7 +17,7 @@ export function EntryFields({ symptoms: initial, init, persistence, characters }
   const [name, setName] = useState("");
   const [isPain, setIsPain] = useState(false);
   const [err, setErr] = useState("");
-  const [pain, setPain] = useState(init.pain ?? 0);
+  const [sev, setSev] = useState(Math.max(1, init.severity ?? 5));
   const current = symptoms.find((s) => s.id === id);
 
   async function add() {
@@ -48,19 +48,18 @@ export function EntryFields({ symptoms: initial, init, persistence, characters }
         </div>
       ) : <button type="button" className="link" onClick={() => setAdding(true)}>New symptom</button>}
 
-      <SeverityScale value={Math.max(1, init.severity ?? 5)} />
+      <SeverityScale value={sev} onChange={setSev} />
 
       <Collapsible summary="More details" open={!!current?.isPain || undefined} key={current?.isPain ? "pain" : "plain"}>
         {current?.isPain && (
           <>
-            <SeverityScale name="pain" label="Pain level" min={0} value={pain} onChange={setPain} />
             <label htmlFor="painCharacter">Pain character</label>
             <select id="painCharacter" name="painCharacter" defaultValue={init.painCharacter ?? ""}>
               <option value="">Not specified</option>
               {characters.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
             </select>
             <p className="label">Where it hurts</p>
-            <BodyMap value={init.regions ?? []} symptom={current?.name} pain={pain} />
+            <BodyMap value={init.regions ?? []} symptom={current?.name} pain={sev} />
           </>
         )}
         <label htmlFor="persistence">How long</label>

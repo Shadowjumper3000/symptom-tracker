@@ -14,12 +14,12 @@ const id = z.string().uuid();
 
 export const entrySchema = z.object({
   symptomId: id, occurredAt: when, severity: z.coerce.number().int().min(1).max(10), // the UI scale is 1-10
-  pain: score.default(0), persistence: z.enum(PERSISTENCE).default("hours"),
+  pain: score.optional(), persistence: z.enum(PERSISTENCE).default("hours"),
   painCharacter: z.enum(PAIN_CHARACTERS).or(z.literal("")).nullish().transform((s) => s || null),
   // The form sends one comma-separated string; unknown ids are rejected, duplicates dropped.
   regions: z.preprocess((v) => (typeof v === "string" ? v.split(",").filter(Boolean) : v ?? []), z.array(z.enum(REGION_IDS)).max(REGION_IDS.length)).transform((xs) => [...new Set(xs)]),
   note,
-});
+}).transform((e) => ({ ...e, pain: e.pain ?? e.severity })); // one value serves both: pain follows severity unless given
 // A checkbox sends "on" when ticked and nothing otherwise.
 export const symptomSchema = z.object({ name: text(80), isPain: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()) });
 export const medSchema = z.object({

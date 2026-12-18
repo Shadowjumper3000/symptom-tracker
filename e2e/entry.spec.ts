@@ -38,8 +38,7 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
       await expect(page.locator(".slider-labels").first().getByText("Severe", { exact: true })).toHaveClass(/on/);
 
       // Pain details live behind "More details" (open for pain symptoms), duration too.
-      await page.getByRole("slider", { name: "Pain level" }).fill("4");
-      await expect(page.getByTestId("pain-value")).toHaveText("4");
+      await expect(page.getByRole("slider", { name: "Pain level" })).toHaveCount(0);
       await page.getByLabel("Pain character").selectOption("sharp");
       // Body map: one view at a time, multi-select shared by both views, keyboard works, list fallback.
       await page.getByRole("checkbox", { name: "Left knee, front view" }).click();
@@ -58,7 +57,7 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
       await expect(page.getByLabel("Date and time")).toBeVisible();
       await page.screenshot({ path: `test-results/entry-${name}.png`, fullPage: true });
       await page.getByRole("button", { name: "Add entry" }).click();
-      await expect(page.getByText("Fake sore spot: severity 8/10, pain 4/10 (sharp), all day")).toBeVisible();
+      await expect(page.getByText("Fake sore spot: severity 8/10, pain 8/10 (sharp), all day")).toBeVisible();
       await expect(page.getByText("Left knee, Lower back, Head")).toBeVisible();
       // Regions are kept when the entry is edited.
       await page.getByRole("link", { name: "Edit" }).first().click();
