@@ -1,7 +1,9 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import * as d from "@/lib/data";
+import { createApiKey, revokeApiKey } from "@/lib/waterauth";
 import { rateLimit } from "@/lib/ratelimit";
 import { currentUser, destroySession } from "@/lib/session";
 import type { FormState } from "./actions";
@@ -128,4 +130,19 @@ export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormSt
   if (!r.ok) return { error: r.error };
   await destroySession(); // session row is already gone by cascade; this clears the cookie
   redirect("/login");
+}
+
+export type KeyState = { error?: string; key?: string } | undefined;
+export async function createKey(_: KeyState, f: FormData): Promise<KeyState> {
+  const { db, uid } = await ctx();
+  const wait = rateLimit(`apikey:${uid}`, 10, 15 * 60_000);
+  if (wait) return { error: `Too many attempts. Try again in ${wait} seconds.` };
+  const name = String(f.get("name") ?? "").trim();
+  if (!name || name.length > 60) return { error: "Name is required (up to 60 characters)." };
+  return { key: await createApiKey(db, uid, name) };
+}
+export async function revokeKey(id: string) {
+  const { db, uid } = await ctx();
+  await revokeApiKey(db, uid, id);
+  revalidatePath("/account");
 }

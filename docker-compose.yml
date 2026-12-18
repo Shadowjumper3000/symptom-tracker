@@ -21,8 +21,6 @@ services:
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       TZ: ${TZ:-UTC}
-      WATER_API_TOKEN: ${WATER_API_TOKEN:-}
-      WATER_API_EMAIL: ${WATER_API_EMAIL:-}
     ports: ["127.0.0.1:3000:3000"] # reach it through the reverse proxy, not directly
 volumes:
   pgdata:

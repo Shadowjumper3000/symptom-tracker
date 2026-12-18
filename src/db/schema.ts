@@ -113,3 +113,13 @@ export const journalEntries = pgTable("journal_entries", {
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   body: text("body").notNull(),
 }, (t) => [index("journal_user_time").on(t.userId, t.occurredAt)]);
+
+export const apiKeys = pgTable("api_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  keyHash: text("key_hash").notNull().unique(), // sha256 hex of the key; the key itself is shown once and never stored
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
