@@ -88,6 +88,21 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   // PWA basics
   expect((await page.request.get("/manifest.webmanifest")).status()).toBe(200);
   expect((await page.request.get("/sw.js")).status()).toBe(200);
+
+  // Reminders (registrations are rate limited per IP, so this reuses the session)
+  await page.goto("/reminders");
+  await expect(page.getByText("add this app to the Home Screen")).toBeVisible();
+  await page.getByLabel("Time").fill("21:15");
+  await page.getByLabel("Text (optional)").fill("Evening check");
+  await page.getByRole("button", { name: "Add reminder" }).click();
+  await expect(page.getByText("21:15 Evening check")).toBeVisible();
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByText("(off)")).toBeVisible();
+  await page.getByRole("button", { name: "Remove reminder at 21:15" }).click();
+  await expect(page.getByText("21:15")).toHaveCount(0);
+
+  const bad = await page.request.post("/api/push", { data: { endpoint: "https://evil.example/x", keys: { p256dh: "k", auth: "a" } } });
+  expect(bad.status()).toBe(400);
 });
 
 test("anonymous export is refused", async ({ request }) => {
