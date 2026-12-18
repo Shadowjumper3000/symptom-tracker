@@ -312,10 +312,11 @@ export async function lastLogged(db: Db, userId: string) {
     .where(eq(factorLogs.userId, userId)).orderBy(desc(factorLogs.occurredAt)).limit(1);
   const [mo] = await db.select({ at: moodLogs.occurredAt, mood: moodLogs.mood }).from(moodLogs).where(eq(moodLogs.userId, userId)).orderBy(desc(moodLogs.occurredAt)).limit(1);
   const [me] = await db.select({ at: measurements.occurredAt, kind: measurements.kind, label: measurements.label }).from(measurements).where(eq(measurements.userId, userId)).orderBy(desc(measurements.occurredAt)).limit(1);
+  const [wt] = await db.select({ at: measurements.occurredAt, value: measurements.value }).from(measurements).where(and(eq(measurements.userId, userId), eq(measurements.kind, "weight"))).orderBy(desc(measurements.occurredAt)).limit(1);
   const [n] = await db.select({ at: intakeLogs.occurredAt, name: intakeLogs.name }).from(intakeLogs).where(and(eq(intakeLogs.userId, userId), ne(intakeLogs.kind, "water"))).orderBy(desc(intakeLogs.occurredAt)).limit(1);
   const [w] = await db.select({ at: intakeLogs.occurredAt, amountMl: intakeLogs.amountMl }).from(intakeLogs).where(and(eq(intakeLogs.userId, userId), eq(intakeLogs.kind, "water"))).orderBy(desc(intakeLogs.occurredAt)).limit(1);
   const [j] = await db.select({ at: journalEntries.occurredAt }).from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.occurredAt)).limit(1);
-  return { entry: e, med: m, factor: f, mood: mo, measure: me, intake: n, water: w, journal: j };
+  return { entry: e, med: m, factor: f, mood: mo, measure: me, weight: wt, intake: n, water: w, journal: j };
 }
 
 export const waterSchema = z.object({

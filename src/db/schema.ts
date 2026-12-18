@@ -6,6 +6,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(), // normalised (NFKC, lowercase)
   passwordHash: text("password_hash").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  checkInOrder: text("check_in_order"), // JSON list of check-in tile ids; null = default order
 });
 
 export const sessions = pgTable("sessions", {
