@@ -57,14 +57,55 @@ Open the site over HTTPS in Chrome, Edge or Safari and choose "Install app" / "A
 
 ## Water intake API
 
-Off unless `WATER_API_TOKEN` is set (long random string; the endpoint returns 404 without it). Entries go to the only user, or to `WATER_API_EMAIL` if several exist. Rate limited to 60 requests per minute per IP (set `TRUST_PROXY` behind a proxy).
+Log water from a phone shortcut or script. All endpoints live at `/api/water`.
+
+### Setup and auth
+
+The API is off until `WATER_API_TOKEN` is set; without it every request returns 404. Generate a key and set it:
 
 ```sh
-# add 250 ml; `at` (ISO time), `source` and `clientId` are optional. Resending the same clientId is ignored.
-curl -X POST https://your.host/api/water -H "Authorization: Bearer $WATER_API_TOKEN" \
-  -H 'Content-Type: application/json' -d '{"amountMl":250,"source":"bottle","clientId":"2026-12-18-0900"}'
-# 201 {"id":"...","duplicate":false}; a repeat gives 200 {"id":null,"duplicate":true}
-
-# read entries and daily totals (inclusive server-local days, default today, max 366 days)
-curl "https://your.host/api/water?from=2026-12-01&to=2026-12-18" -H "Authorization: Bearer $WATER_API_TOKEN"
+openssl rand -hex 32   # prints a 64-character key
 ```
+
+Put it in the deploy environment as `WATER_API_TOKEN=<key>` (`.env` for docker compose; on atlas, in the env file the deploy reads), then rerun `symptoms-deploy` so the container restarts with it. Entries go to the only user, or to the account with `WATER_API_EMAIL` if several users exist (otherwise 503). Send the key on every request as `Authorization: Bearer <key>`. Responses are `Cache-Control: private, no-store`.
+
+### POST /api/water
+
+Body (JSON): `amountMl` integer 1-5000 (required); `at` ISO time (default now); `source` label up to 60 characters (default "Water"); `clientId` up to 100 characters. Resending a `clientId` is a no-op, so retries are safe.
+
+```sh
+curl -X POST https://your.host/api/water \
+  -H "Authorization: Bearer $WATER_API_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"amountMl":250,"source":"bottle","clientId":"2026-12-18-0900"}'
+# 201 {"id":"<uuid>","duplicate":false}
+# repeat with the same clientId: 200 {"id":null,"duplicate":true}
+```
+
+### GET /api/water
+
+Query: `from` and `to` as `YYYY-MM-DD`, inclusive, server-local days (default today; max range 366 days).
+
+```sh
+curl "https://your.host/api/water?from=2026-12-17&to=2026-12-18" -H "Authorization: Bearer $WATER_API_TOKEN"
+# 200 {"from":"2026-12-17","to":"2026-12-18",
+#      "totals":{"2026-12-17":1500,"2026-12-18":250},
+#      "entries":[{"id":"<uuid>","at":"2026-12-18T09:00:00.000Z","amountMl":250,"source":"bottle"}]}
+```
+
+`totals` is the sum of `amountMl` per day in ml; days without entries are absent.
+
+### Errors
+
+Error bodies are `{"error":"..."}`.
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid body (not a JSON object, bad `amountMl`, `at`, `source`, `clientId`) or invalid date range |
+| 401 | Missing or wrong bearer token (`WWW-Authenticate: Bearer`) |
+| 404 | `WATER_API_TOKEN` is not set (API disabled) |
+| 429 | More than 60 requests per minute per IP, failed attempts included; see `Retry-After` (seconds). Set `TRUST_PROXY` behind a proxy |
+| 503 | No unique target user; set `WATER_API_EMAIL` |
+
+### Phone shortcut
+
+iOS Shortcuts: add "Get contents of URL" with URL `https://your.host/api/water`, Method `POST`, Headers `Authorization: Bearer <key>` and `Content-Type: application/json`, Request Body JSON with `amountMl` (Number, e.g. 250) and `clientId` (Text, e.g. the Current Date formatted `yyyy-MM-dd-HHmmss`). Add it to the Home Screen or a Siri phrase. Keep the key in the shortcut only; use HTTPS.
