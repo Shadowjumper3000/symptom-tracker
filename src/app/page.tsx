@@ -14,14 +14,15 @@ const ago = (d: Date) => {
 export default async function Today() {
   const user = await currentUser();
   if (!user) redirect("/login");
-  const { entry, med, factor, mood, measure, intake, journal } = await lastLogged(await getDb(), user.id);
+  const { entry, med, factor, mood, measure, intake, water, journal } = await lastLogged(await getDb(), user.id);
   const tiles = [
     { href: "/entry/new", icon: "symptom", tone: "t-orange", title: "Symptoms", sub: entry ? `${entry.name} · ${ago(entry.at)}` : "How do you feel?" },
     { href: "/meds", icon: "med", tone: "t-violet", title: "Medications", sub: med ? `${med.name} · ${ago(med.at)}` : "Nothing logged yet" },
     { href: "/mood/new", icon: "mood", tone: "t-yellow", title: "Mood", sub: mood ? `${MOODS[mood.mood - 1]} · ${ago(mood.at)}` : "How is your mood?" },
     { href: "/factors", icon: "factor", tone: "t-blue", title: "Factors", sub: factor ? `${factor.name} · ${ago(factor.at)}` : "Meals, weather, sleep" },
     { href: "/measurements/new", icon: "measure", tone: "t-pink", title: "Measurements", sub: measure ? `${measure.label ?? MEASURE_LABELS[measure.kind]} · ${ago(measure.at)}` : "Temperature, pulse, weight" },
-    { href: "/nutrition/new", icon: "food", tone: "t-green", title: "Nutrition", sub: intake ? `${intake.name} · ${ago(intake.at)}` : "Meals, drinks, water" },
+    { href: "/nutrition/new", icon: "food", tone: "t-green", title: "Nutrition", sub: intake ? `${intake.name} · ${ago(intake.at)}` : "Meals and drinks" },
+    { href: "/water/new", icon: "water", tone: "t-blue", title: "Water", sub: water ? `${water.amountMl ? `${water.amountMl} ml · ` : ""}${ago(water.at)}` : "How much did you drink?" },
     { href: "/journal/new", icon: "journal", tone: "t-violet", title: "Journal", sub: journal ? `Written ${ago(journal.at)}` : "Write a note" },
   ];
   return (

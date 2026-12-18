@@ -14,11 +14,11 @@ export default async function New({ searchParams }: { searchParams: Promise<{ da
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Nutrition and fluids</h1>
+      <h1 className="accent">Nutrition</h1>
       <Form action={saveIntake} submit="Log">
         <label htmlFor="kind">Type</label>
         <select id="kind" name="kind" defaultValue="meal">
-          <option value="meal">Meal</option><option value="drink">Drink</option><option value="water">Water</option>
+          <option value="meal">Meal</option><option value="drink">Drink</option>
         </select>
         <label htmlFor="name">What</label>
         <input id="name" name="name" list="quick" maxLength={60} required />
