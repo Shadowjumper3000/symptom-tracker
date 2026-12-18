@@ -61,13 +61,7 @@ Log water from a phone shortcut or script. All endpoints live at `/api/water`.
 
 ### Setup and auth
 
-The API is off until `WATER_API_TOKEN` is set; without it every request returns 404. Generate a key and set it:
-
-```sh
-openssl rand -hex 32   # prints a 64-character key
-```
-
-Put it in the deploy environment as `WATER_API_TOKEN=<key>` (`.env` for docker compose; on atlas, in the env file the deploy reads), then rerun `symptoms-deploy` so the container restarts with it. Entries go to the only user, or to the account with `WATER_API_EMAIL` if several users exist (otherwise 503). Send the key on every request as `Authorization: Bearer <key>`. Responses are `Cache-Control: private, no-store`.
+Create a key in the web app under Account, API keys: name it, then copy the key, which is shown only once (only its hash is stored). Revoke it there at any time. Entries go to the account that owns the key. Send the key on every request as `Authorization: Bearer <key>`. Responses are `Cache-Control: private, no-store`.
 
 ### POST /api/water
 
@@ -75,7 +69,7 @@ Body (JSON): `amountMl` integer 1-5000 (required); `at` ISO time (default now); 
 
 ```sh
 curl -X POST https://your.host/api/water \
-  -H "Authorization: Bearer $WATER_API_TOKEN" -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $API_KEY" -H 'Content-Type: application/json' \
   -d '{"amountMl":250,"source":"bottle","clientId":"2026-12-18-0900"}'
 # 201 {"id":"<uuid>","duplicate":false}
 # repeat with the same clientId: 200 {"id":null,"duplicate":true}
@@ -86,7 +80,7 @@ curl -X POST https://your.host/api/water \
 Query: `from` and `to` as `YYYY-MM-DD`, inclusive, server-local days (default today; max range 366 days).
 
 ```sh
-curl "https://your.host/api/water?from=2026-12-17&to=2026-12-18" -H "Authorization: Bearer $WATER_API_TOKEN"
+curl "https://your.host/api/water?from=2026-12-17&to=2026-12-18" -H "Authorization: Bearer $API_KEY"
 # 200 {"from":"2026-12-17","to":"2026-12-18",
 #      "totals":{"2026-12-17":1500,"2026-12-18":250},
 #      "entries":[{"id":"<uuid>","at":"2026-12-18T09:00:00.000Z","amountMl":250,"source":"bottle"}]}
@@ -101,10 +95,8 @@ Error bodies are `{"error":"..."}`.
 | Status | Meaning |
 |---|---|
 | 400 | Invalid body (not a JSON object, bad `amountMl`, `at`, `source`, `clientId`) or invalid date range |
-| 401 | Missing or wrong bearer token (`WWW-Authenticate: Bearer`) |
-| 404 | `WATER_API_TOKEN` is not set (API disabled) |
+| 401 | Missing, wrong or revoked key (`WWW-Authenticate: Bearer`) |
 | 429 | More than 60 requests per minute per IP, failed attempts included; see `Retry-After` (seconds). Set `TRUST_PROXY` behind a proxy |
-| 503 | No unique target user; set `WATER_API_EMAIL` |
 
 ### Phone shortcut
 

@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
 import * as d from "@/lib/data";
-import { waterTokenOk, waterUser } from "@/lib/waterauth";
+import { createApiKey, listApiKeys, revokeApiKey, userForKey } from "@/lib/waterauth";
 
 let db: Db; let a: string;
 beforeAll(async () => {
@@ -16,24 +16,24 @@ beforeAll(async () => {
 });
 const range = [new Date("2026-12-01T00:00:00Z"), new Date("2026-12-02T00:00:00Z")] as const;
 
-describe("water token", () => {
-  it("is disabled without a token and rejects wrong or malformed headers", () => {
-    expect(waterTokenOk("Bearer x", undefined)).toBe(false);
-    expect(waterTokenOk("Bearer x", "")).toBe(false);
-    expect(waterTokenOk(null, "secret")).toBe(false);
-    expect(waterTokenOk("secret", "secret")).toBe(false);
-    expect(waterTokenOk("Bearer secre", "secret")).toBe(false);
-    expect(waterTokenOk("Bearer secret", "secret")).toBe(true);
+describe("api keys", () => {
+  it("authenticates a live key, stamps last use, and rejects wrong, revoked and cross-user keys", async () => {
+    const [{ id: other }] = await db.insert(schema.users).values({ email: "o@x.test", passwordHash: "h" }).returning({ id: schema.users.id });
+    const key = await createApiKey(db, a, "phone");
+    const otherKey = await createApiKey(db, other, "other");
+    expect(await userForKey(db, `Bearer ${key}`)).toBe(a);
+    expect(await userForKey(db, `Bearer ${otherKey}`)).toBe(other);
+    expect((await listApiKeys(db, a))[0].lastUsedAt).not.toBeNull();
+    for (const h of [null, "", key, "Bearer ", "Bearer wrong", `Bearer ${key}x`]) expect(await userForKey(db, h)).toBeNull();
+    const [{ id }] = await listApiKeys(db, a);
+    await revokeApiKey(db, other, id); // another user cannot revoke it
+    expect(await userForKey(db, `Bearer ${key}`)).toBe(a);
+    await revokeApiKey(db, a, id);
+    expect(await userForKey(db, `Bearer ${key}`)).toBeNull();
+    expect(JSON.stringify(await db.select().from(schema.apiKeys))).not.toContain(key); // only the hash is stored
   });
 });
 describe("water intake", () => {
-  it("resolves the sole user, or none when ambiguous or unknown", async () => {
-    expect(await waterUser(db, undefined)).toBe(a);
-    expect(await waterUser(db, "A@x.test")).toBe(a);
-    expect(await waterUser(db, "nobody@x.test")).toBeNull();
-    await db.insert(schema.users).values({ email: "b@x.test", passwordHash: "h" });
-    expect(await waterUser(db, undefined)).toBeNull();
-  });
   it("validates the amount", async () => {
     for (const amountMl of [0, -5, 5001, 1.5, "250", null]) expect((await d.addWater(db, a, { amountMl })).ok).toBe(false);
     expect((await d.addWater(db, a, { amountMl: 250, at: "garbage" })).ok).toBe(false);
