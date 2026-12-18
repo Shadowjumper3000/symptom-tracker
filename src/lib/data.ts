@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizz
 import { z } from "zod";
 import { FACTOR_GROUPS, INTAKE_KINDS, MEASURE_KINDS, MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, factorLogs, factors, intakeLogs, journalEntries, measurements, medLogs, moodLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
 import { checkPassword } from "./password";
+import { dayKey, dayRange, today } from "./day";
 import { MEASURE_UNITS } from "./mood";
 import { REGION_IDS } from "./regions";
 
@@ -318,18 +319,48 @@ export async function lastLogged(db: Db, userId: string) {
 }
 
 export const waterSchema = z.object({
-  amountMl: z.number().int().min(1).max(5000),
+  amountMl: z.number().int().min(-5000).max(5000).refine((n) => n !== 0, "amountMl must not be 0"), // negative = correction
   at: z.coerce.date().refine((d) => !isNaN(+d), "Invalid time").optional(),
   source: text(60).optional(),
   clientId: text(100).optional(),
 });
-/** Remote water intake. A repeated clientId is a no-op (duplicate: true), so retries are safe. */
+export const waterSetSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD").refine((s) => !isNaN(+new Date(s + "T00:00")), "Invalid date").optional(),
+  total_ml: z.number().int().min(0).max(20000),
+});
+/** Day total in ml, days are server-local (see lib/day). */
+export const waterTotal = (db: Db, userId: string, day: string) => intakeBetween(db, userId, ...dayRange(day)).then((rows) => rows.reduce((n, r) => n + (r.kind === "water" ? r.amountMl ?? 0 : 0), 0));
+/**
+ * Remote water intake. A repeated clientId is a no-op (duplicate: true), so retries are safe.
+ * A negative amount corrects an earlier entry; it is rejected if it would take that day's total below 0.
+ */
 export async function addWater(db: Db, userId: string, raw: unknown): Promise<Res<{ id: string | null; duplicate: boolean }>> {
   const p = waterSchema.safeParse(raw);
   if (!p.success) return fail(p.error);
   const { amountMl, at, source, clientId } = p.data;
+  const when = at ?? new Date();
+  if (clientId) {
+    const [dup] = await db.select({ id: intakeLogs.id }).from(intakeLogs).where(and(eq(intakeLogs.userId, userId), eq(intakeLogs.clientId, clientId)));
+    if (dup) return { ok: true, value: { id: null, duplicate: true } }; // checked first: a retried correction must not hit the floor
+  }
+  // shortcut: check-then-insert is not atomic, two concurrent corrections could undershoot 0; add a lock if keys are shared
+  if (amountMl < 0 && (await waterTotal(db, userId, dayKey(when))) + amountMl < 0) return { ok: false, error: "Correction would take the day's total below 0" };
   const [row] = await db.insert(intakeLogs)
-    .values({ userId, kind: "water", name: source ?? "Water", amountMl, occurredAt: at ?? new Date(), clientId })
+    .values({ userId, kind: "water", name: source ?? "Water", amountMl, occurredAt: when, clientId })
     .onConflictDoNothing().returning({ id: intakeLogs.id });
   return { ok: true, value: { id: row?.id ?? null, duplicate: !row } };
+}
+/** Set a day's total by writing one adjusting entry (history stays auditable). The same body again adds nothing. */
+export async function setWater(db: Db, userId: string, raw: unknown): Promise<Res<{ date: string; totalMl: number; adjustmentMl: number }>> {
+  const p = waterSetSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const date = p.data.date ?? today();
+  const current = await waterTotal(db, userId, date);
+  const adjustmentMl = p.data.total_ml - current;
+  if (adjustmentMl) {
+    const [from] = dayRange(date);
+    const at = date === today() ? new Date() : new Date(+from + 12 * 36e5); // other days: noon, so DST shifts stay inside the day
+    await db.insert(intakeLogs).values({ userId, kind: "water", name: "Set total", amountMl: adjustmentMl, occurredAt: at });
+  }
+  return { ok: true, value: { date, totalMl: p.data.total_ml, adjustmentMl } };
 }

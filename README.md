@@ -65,7 +65,7 @@ Create a key in the web app under Account, API keys: name it, then copy the key,
 
 ### POST /api/water
 
-Body (JSON): `amountMl` integer 1-5000 (required); `at` ISO time (default now); `source` label up to 60 characters (default "Water"); `clientId` up to 100 characters. Resending a `clientId` is a no-op, so retries are safe.
+Body (JSON): `amountMl` non-zero integer from -5000 to 5000 (required; a negative value is a correction, rejected with 400 if it would take that day's total below 0); `at` ISO time (default now); `source` label up to 60 characters (default "Water"); `clientId` up to 100 characters. Resending a `clientId` is a no-op, so retries are safe.
 
 ```sh
 curl -X POST https://your.host/api/water \
@@ -75,9 +75,20 @@ curl -X POST https://your.host/api/water \
 # repeat with the same clientId: 200 {"id":null,"duplicate":true}
 ```
 
+### PUT /api/water
+
+Sets a day's total. Body (JSON): `total_ml` integer 0-20000 (required); `date` as `YYYY-MM-DD`, server-local (default today). Writes one adjusting entry (source "Set total") for the difference, so history stays; sending the same body again changes nothing. Entries added afterwards count on top.
+
+```sh
+curl -X PUT https://your.host/api/water \
+  -H "Authorization: Bearer $API_KEY" -H 'Content-Type: application/json' \
+  -d '{"date":"2026-12-18","total_ml":1500}'
+# 200 {"date":"2026-12-18","totalMl":1500,"adjustmentMl":1250}
+```
+
 ### GET /api/water
 
-Query: `from` and `to` as `YYYY-MM-DD`, inclusive, server-local days (default today; max range 366 days).
+Query: `date` as `YYYY-MM-DD` for one day, `200 {"date":"2026-12-18","totalMl":1500}`. Or `from` and `to` as `YYYY-MM-DD`, inclusive, server-local days (default today; max range 366 days).
 
 ```sh
 curl "https://your.host/api/water?from=2026-12-17&to=2026-12-18" -H "Authorization: Bearer $API_KEY"
@@ -94,7 +105,7 @@ Error bodies are `{"error":"..."}`.
 
 | Status | Meaning |
 |---|---|
-| 400 | Invalid body (not a JSON object, bad `amountMl`, `at`, `source`, `clientId`) or invalid date range |
+| 400 | Invalid body (not a JSON object, bad `amountMl`, `at`, `source`, `clientId`, `total_ml`, `date`), a correction below 0, or invalid date range |
 | 401 | Missing, wrong or revoked key (`WWW-Authenticate: Bearer`) |
 | 429 | More than 60 requests per minute per IP, failed attempts included; see `Retry-After` (seconds). Set `TRUST_PROXY` behind a proxy |
 

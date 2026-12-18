@@ -24,6 +24,13 @@ test("water API: key from the account page, add is idempotent, revoked key is re
   const body = await (await request.get("/api/water", { headers: auth })).json();
   expect(body.entries).toHaveLength(2);
   expect(Object.values(body.totals)).toEqual([750]);
+  expect((await post({ amountMl: -2000 })).status()).toBe(400); // would go below 0
+  expect((await post({ amountMl: -250, clientId: "e2e-fix" })).status()).toBe(201);
+  expect((await request.put("/api/water", { headers: auth, data: { total_ml: 1000 } })).status()).toBe(200);
+  expect((await request.put("/api/water", { headers: auth, data: { total_ml: 1000 } })).status()).toBe(200);
+  expect((await request.put("/api/water", { data: { total_ml: 1 } })).status()).toBe(401);
+  const day = Object.keys(body.totals)[0];
+  expect(await (await request.get(`/api/water?date=${day}`, { headers: auth })).json()).toEqual({ date: day, totalMl: 1000 });
 
   await page.goto("/account");
   await page.getByRole("button", { name: "Revoke" }).click();
