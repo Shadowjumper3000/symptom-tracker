@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { addWater, intakeBetween } from "@/lib/data";
+import { addWater, intakeBetween, setWater, waterTotal } from "@/lib/data";
 import { clientIp } from "@/lib/clientip";
 import { dayKey } from "@/lib/day";
 import { rateLimit } from "@/lib/ratelimit";
@@ -29,12 +29,27 @@ export async function POST(req: Request) {
   return json(r.value, r.value.duplicate ? 200 : 201);
 }
 
-/** GET ?from=YYYY-MM-DD&to=YYYY-MM-DD (inclusive, server-local days; default today). */
+/** Body: total_ml (required), date YYYY-MM-DD (default today). Sets the day's total with one adjusting entry. */
+export async function PUT(req: Request) {
+  const g = await gate(req);
+  if (!g.uid) return g.denied;
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return json({ error: "Expected a JSON object" }, 400);
+  const r = await setWater(g.db, g.uid, body);
+  return r.ok ? json(r.value) : json({ error: r.error }, 400);
+}
+
+/** GET ?date=YYYY-MM-DD for one day's total, or ?from=YYYY-MM-DD&to=YYYY-MM-DD=YYYY-MM-DD&to=YYYY-MM-DD (inclusive, server-local days; default today). */
 export async function GET(req: Request) {
   const g = await gate(req);
   if (!g.uid) return g.denied;
   const { db, uid } = g;
   const q = new URL(req.url).searchParams;
+  const one = q.get("date");
+  if (one !== null) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(one) || isNaN(+new Date(one + "T00:00"))) return json({ error: "date must be YYYY-MM-DD" }, 400);
+    return json({ date: one, totalMl: await waterTotal(db, uid, one) });
+  }
   const day = (s: string | null, d: Date) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(+new Date(s + "T00:00")) ? s : dayKey(d));
   const from = day(q.get("from"), new Date()), to = day(q.get("to"), new Date(from + "T00:00"));
   const [fy, fm, fd] = from.split("-").map(Number), [ty, tm, td] = to.split("-").map(Number);
