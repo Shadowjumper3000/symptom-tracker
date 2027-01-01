@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// /api/water authenticates with its own bearer token, not the session cookie.
-const PUBLIC = ["/login", "/register", "/api/health", "/api/water", "/manifest.webmanifest", "/sw.js", "/offline.html"];
+// /api/water and /api/drinks authenticate with their own bearer token, not the session cookie.
+const PUBLIC = ["/login", "/register", "/api/health", "/api/water", "/api/drinks", "/manifest.webmanifest", "/sw.js", "/offline.html"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

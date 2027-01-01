@@ -18,7 +18,7 @@ export default async function Factors({ searchParams }: { searchParams: Promise<
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Factors</h1>
+      <h1>Factors</h1>
       <Form action={saveFactors} submit="Log factors">
         {GROUPS.map(([g, label]) => (
           <fieldset key={g} className="chip-group">

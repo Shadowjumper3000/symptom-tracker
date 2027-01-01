@@ -14,7 +14,7 @@ export default async function More() {
   return (
     <>
       <Nav />
-      <h1 className="accent">More</h1>
+      <h1>More</h1>
       <ul className="items more-list">
         {LINKS.map(([href, label, icon]) => (
           <li key={href}><a href={href}><Icon name={icon} />{label}</a></li>

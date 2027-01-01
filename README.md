@@ -34,10 +34,19 @@ Checks: `npm run lint && npm run typecheck && npm test` (tests use an in-process
 ## Data
 
 1. Symptoms: 20 seeded presets plus your own (rename, archive). Archived symptoms stay on old entries.
-2. Timeline: one day at a time, Prev/Next to scroll back. Entries have severity 0-10, pain 0-10, duration (brief, hours, all day, ongoing) and an optional note.
+2. Timeline: one day at a time as a single list, Prev/Next to scroll back. Entries have severity 0-10, pain 0-10, duration (brief, hours, all day, ongoing) and an optional note.
 3. Medications and supplements: save once, then "Log taken now" re-logs the usual dose in one tap.
 4. Every query is scoped to the signed-in user; tests prove a second user cannot read or change another's rows.
 5. Days and times use the server timezone: set `TZ` on the app container (for example `TZ=Europe/Berlin`).
+
+## Today, goals and points
+
+1. Four daily goals: mood, 4 L of water, a meal, and a body check (weight, measurement, factor or symptom).
+2. Each goal gives 10 points, a full day 10 more. Two goals keep the streak. Level n takes 100 x n points.
+3. Points are calculated from your logs, so deleting a log takes its points back. Several symptoms in one day count once, and caffeine gives none.
+4. Caffeine per day is shown against 400 mg, the daily intake [EFSA](https://www.efsa.europa.eu/en/topics/topic/caffeine) considers safe for healthy adults (not in pregnancy).
+
+The fasting timer counts from the last logged meal towards 16 hours; a new meal restarts it, drinks do not. It gives no points.
 
 ## Insights and export
 
@@ -108,6 +117,14 @@ Error bodies are `{"error":"..."}`.
 | 400 | Invalid body (not a JSON object, bad `amountMl`, `at`, `source`, `clientId`, `total_ml`, `date`), a correction below 0, or invalid date range |
 | 401 | Missing, wrong or revoked key (`WWW-Authenticate: Bearer`) |
 | 429 | More than 60 requests per minute per IP, failed attempts included; see `Retry-After` (seconds). Set `TRUST_PROXY` behind a proxy |
+
+## Drinks API
+
+Log a drink with its caffeine, for example from a desktop widget. Same keys, rate limit and error format as the water API.
+
+1. `POST /api/drinks`: `name` (required, up to 60 characters), `clientId` (required, up to 100; resending it is a no-op), `amountMl` 1-5000, `caffeineMg` 0-2000, `at` ISO time (default now). Returns `201 {"duplicate":false}`, or 200 for a repeat.
+2. `DELETE /api/drinks?clientId=...`: undo that drink. Water entries cannot be removed this way.
+3. `GET /api/drinks`: today's drinks, `{"date","yearCounts":{"White Monster":12},"caffeineMg","drinks":[...]}`, server-local day and calendar year.
 
 ### Phone shortcut
 

@@ -105,6 +105,7 @@ export const intakeLogs = pgTable("intake_logs", {
   kind: text("kind", { enum: INTAKE_KINDS }).notNull(),
   name: text("name").notNull(),
   amountMl: integer("amount_ml"),
+  caffeineMg: integer("caffeine_mg"),
   clientId: text("client_id"), // optional id from a remote source; retries with the same id do not duplicate
 }, (t) => [index("intake_user_time").on(t.userId, t.occurredAt), uniqueIndex("intake_client_id").on(t.userId, t.clientId)]);
 

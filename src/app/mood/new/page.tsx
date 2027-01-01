@@ -14,7 +14,7 @@ export default async function NewMood({ searchParams }: { searchParams: Promise<
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Mood</h1>
+      <h1>Mood</h1>
       <Form action={saveMood} submit="Log mood">
         <fieldset className="chip-group">
           <legend>How is your mood?</legend>

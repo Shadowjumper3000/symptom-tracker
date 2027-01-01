@@ -13,7 +13,7 @@ export default async function New({ searchParams }: { searchParams: Promise<{ da
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Weight</h1>
+      <h1>Weight</h1>
       <Form action={saveMeasurement} submit="Log weight">
         <input type="hidden" name="kind" value="weight" />
         <label htmlFor="value">Weight (kg)</label>
