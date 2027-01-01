@@ -21,6 +21,11 @@ export async function quickWater(amountMl: number) {
   await logIntake(db, uid, { kind: "water", name: "Water", amountMl, occurredAt: new Date() });
   redirect("/");
 }
+export async function quickMeal() {
+  const { db, uid } = await ctx();
+  await logIntake(db, uid, { kind: "meal", name: "Meal", occurredAt: new Date() });
+  redirect("/");
+}
 export async function quickMonster() {
   const { db, uid } = await ctx();
   await logIntake(db, uid, { ...WHITE_MONSTER, occurredAt: new Date() });

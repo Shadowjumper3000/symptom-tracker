@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { FACTOR_GROUPS, INTAKE_KINDS, MEASURE_KINDS, MED_KINDS, PAIN_CHARACTERS, PERSISTENCE, factorLogs, factors, intakeLogs, journalEntries, measurements, medLogs, moodLogs, medications, symptomEntries, symptoms, users, type Db } from "@/db";
 import { checkPassword } from "./password";
@@ -261,6 +261,19 @@ export const intakeBetween = (db: Db, userId: string, from: Date, to: Date) =>
   db.select({ id: intakeLogs.id, at: intakeLogs.occurredAt, kind: intakeLogs.kind, name: intakeLogs.name, amountMl: intakeLogs.amountMl, caffeineMg: intakeLogs.caffeineMg }).from(intakeLogs)
     .where(and(eq(intakeLogs.userId, userId), gte(intakeLogs.occurredAt, from), lt(intakeLogs.occurredAt, to)))
     .orderBy(desc(intakeLogs.occurredAt));
+
+/** How often each drink was logged, by name. */
+export const drinkCounts = (db: Db, userId: string, from: Date, to: Date) =>
+  db.select({ name: intakeLogs.name, n: sql<number>`count(*)::int` }).from(intakeLogs)
+    .where(and(eq(intakeLogs.userId, userId), eq(intakeLogs.kind, "drink"), gte(intakeLogs.occurredAt, from), lt(intakeLogs.occurredAt, to)))
+    .groupBy(intakeLogs.name).then((rows) => Object.fromEntries(rows.map((r) => [r.name, r.n])) as Record<string, number>);
+/** The fast runs since the last logged meal; drinks do not end it. lastMs is the gap between the two meals before. */
+export async function fasting(db: Db, userId: string, now = new Date()) {
+  const [last, before] = await db.select({ at: intakeLogs.occurredAt }).from(intakeLogs)
+    .where(and(eq(intakeLogs.userId, userId), eq(intakeLogs.kind, "meal"), lte(intakeLogs.occurredAt, now)))
+    .orderBy(desc(intakeLogs.occurredAt)).limit(2);
+  return last ? { since: last.at, lastMs: before ? +last.at - +before.at : null } : null;
+}
 
 export async function addJournal(db: Db, userId: string, raw: unknown): Promise<Res> {
   const p = journalSchema.safeParse(raw);

@@ -46,6 +46,8 @@ Checks: `npm run lint && npm run typecheck && npm test` (tests use an in-process
 3. Points are calculated from your logs, so deleting a log takes its points back. Several symptoms in one day count once, and caffeine gives none.
 4. Caffeine per day is shown against 400 mg, the daily intake [EFSA](https://www.efsa.europa.eu/en/topics/topic/caffeine) considers safe for healthy adults (not in pregnancy).
 
+The fasting timer counts from the last logged meal towards 16 hours; a new meal restarts it, drinks do not. It gives no points.
+
 ## Insights and export
 
 1. `/insights`: date range (max 366 days, default last 30), optional symptom filter. Severity and pain over time, entries by weekday and time of day, medication doses overlaid on symptoms, summary table (count, average, max per symptom) and a symptom-days versus medication-days table. The last one shows overlap only, not cause.
@@ -122,7 +124,7 @@ Log a drink with its caffeine, for example from a desktop widget. Same keys, rat
 
 1. `POST /api/drinks`: `name` (required, up to 60 characters), `clientId` (required, up to 100; resending it is a no-op), `amountMl` 1-5000, `caffeineMg` 0-2000, `at` ISO time (default now). Returns `201 {"duplicate":false}`, or 200 for a repeat.
 2. `DELETE /api/drinks?clientId=...`: undo that drink. Water entries cannot be removed this way.
-3. `GET /api/drinks`: today's drinks, `{"date","caffeineMg","drinks":[...]}`, server-local day.
+3. `GET /api/drinks`: today's drinks, `{"date","yearCounts":{"White Monster":12},"caffeineMg","drinks":[...]}`, server-local day and calendar year.
 
 ### Phone shortcut
 

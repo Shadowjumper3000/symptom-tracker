@@ -52,6 +52,21 @@ describe("drinks and daily goals", () => {
     await d.deleteDrink(db, a, "m1");
     expect(await drinks()).toEqual([]);
   });
+  it("counts drinks per name within the year and owner", async () => {
+    const add = (u: string, when: string, clientId: string, name = "White Monster") => d.addDrink(db, u, { ...can, name, at: when, clientId });
+    await add(a, "2025-12-31T23:59:00", "y0"); await add(a, "2026-01-01T00:00:00", "y1"); await add(a, "2026-12-31T23:59:00", "y2"); await add(a, "2027-01-01T00:00:00", "y3");
+    await add(a, "2026-06-01T12:00:00", "y4", "Tea"); await add(b, "2026-06-01T12:00:00", "y5");
+    expect(await d.drinkCounts(db, a, new Date(2026, 0, 1), new Date(2027, 0, 1))).toEqual({ "White Monster": 2, Tea: 1 });
+  });
+  it("runs the fast from the last past meal, ignoring drinks and other users", async () => {
+    const now = new Date("2026-03-02T10:00:00"), meal = (u: string, occurredAt: string) => d.logIntake(db, u, { kind: "meal", name: "Meal", occurredAt });
+    expect(await d.fasting(db, a, now)).toBeNull();
+    await meal(a, "2026-03-01T12:00:00");
+    expect(await d.fasting(db, a, now)).toEqual({ since: new Date("2026-03-01T12:00:00"), lastMs: null });
+    await meal(a, "2026-03-01T20:00:00"); await meal(a, "2026-03-02T11:00:00"); await meal(b, "2026-03-02T09:00:00");
+    await d.addDrink(db, a, { ...can, at: "2026-03-02T08:00:00", clientId: "f1" });
+    expect(await d.fasting(db, a, now)).toEqual({ since: new Date("2026-03-01T20:00:00"), lastMs: 8 * 36e5 });
+  });
   it("rejects bad drinks and never deletes water", async () => {
     for (const bad of [null, {}, { ...can, caffeineMg: -1 }, { ...can, caffeineMg: 2001 }, { ...can, clientId: "" }, { ...can, at: "x" }]) expect((await d.addDrink(db, a, bad)).ok).toBe(false);
     await d.addWater(db, a, { amountMl: 250, at, clientId: "w1" });
@@ -68,6 +83,6 @@ describe("drinks and daily goals", () => {
     expect([...(await goalDays(db, a)).get("2026-12-01")!].sort()).toEqual(["body", "food", "mood"]);
     await d.addWater(db, a, { amountMl: 1, at });
     expect((await goalDays(db, a)).get("2026-12-01")!.size).toBe(4);
-    expect((await goalDays(db, b)).size).toBe(0);
+    expect((await goalDays(db, b)).get("2026-12-01")).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { addDrink, deleteDrink, intakeBetween } from "@/lib/data";
+import { addDrink, deleteDrink, drinkCounts, intakeBetween } from "@/lib/data";
 import { clientIp } from "@/lib/clientip";
 import { dayRange, today } from "@/lib/day";
 import { rateLimit } from "@/lib/ratelimit";
@@ -36,11 +36,13 @@ export async function DELETE(req: Request) {
   return json({ ok: true });
 }
 
-/** Today's drinks (server-local day), water excluded. */
+/** Today's drinks and this calendar year's count per name (server-local), water excluded. */
 export async function GET(req: Request) {
   const g = await gate(req);
   if (!g.uid) return g.denied;
   const day = today();
+  const year = +day.slice(0, 4);
+  const yearCounts = await drinkCounts(g.db, g.uid, new Date(year, 0, 1), new Date(year + 1, 0, 1));
   const rows = (await intakeBetween(g.db, g.uid, ...dayRange(day))).filter((r) => r.kind === "drink");
-  return json({ date: day, caffeineMg: rows.reduce((n, r) => n + (r.caffeineMg ?? 0), 0), drinks: rows.map((r) => ({ at: r.at, name: r.name, amountMl: r.amountMl, caffeineMg: r.caffeineMg })) });
+  return json({ date: day, yearCounts, caffeineMg: rows.reduce((n, r) => n + (r.caffeineMg ?? 0), 0), drinks: rows.map((r) => ({ at: r.at, name: r.name, amountMl: r.amountMl, caffeineMg: r.caffeineMg })) });
 }

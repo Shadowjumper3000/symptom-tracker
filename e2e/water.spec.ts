@@ -38,9 +38,14 @@ test("water API: key from the account page, add is idempotent, revoked key is re
   expect((await request.post("/api/drinks", { headers: auth, data: can })).status()).toBe(201);
   expect((await request.post("/api/drinks", { headers: auth, data: can })).status()).toBe(200);
   expect((await request.post("/api/drinks", { headers: auth, data: { name: "x" } })).status()).toBe(400);
-  expect((await (await request.get("/api/drinks", { headers: auth })).json()).caffeineMg).toBe(150);
+  expect((await (await request.get("/api/drinks", { headers: auth })).json())).toMatchObject({ caffeineMg: 150, yearCounts: { "White Monster": 1 } });
   expect((await request.delete("/api/drinks?clientId=can-1", { headers: auth })).status()).toBe(200);
   expect((await (await request.get("/api/drinks", { headers: auth })).json()).drinks).toHaveLength(0);
+
+  await page.goto("/");
+  await expect(page.getByText("No meal logged yet")).toBeVisible();
+  await page.getByRole("button", { name: "Log a meal now" }).click();
+  await expect(page.getByRole("timer")).toHaveText("0 h 00 min");
 
   await page.goto("/account");
   await page.getByRole("button", { name: "Revoke" }).click();

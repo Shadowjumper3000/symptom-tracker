@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { intakeBetween, lastLogged, moodLogsBetween } from "@/lib/data";
-import { dayRange, today } from "@/lib/day";
+import { fasting, intakeBetween, lastLogged, moodLogsBetween } from "@/lib/data";
+import { dayRange, timeOf, today } from "@/lib/day";
 import { CAFFEINE_LIMIT_MG, WATER_GOAL_ML, badges, goalDays, progress, type Goal } from "@/lib/goals";
 import { currentUser } from "@/lib/session";
 import { Collapsible } from "./Collapsible";
+import { FastTimer } from "./FastTimer";
 import { Face, Icon } from "./Icons";
-import { MEASURE_LABELS, MOODS, WHITE_MONSTER } from "@/lib/mood";
+import { FAST_HOURS, MEASURE_LABELS, MOODS, WHITE_MONSTER } from "@/lib/mood";
 import { Nav } from "./Nav";
 import { getOrder, orderTiles } from "@/lib/checkin";
 import { moveTile, resetOrder } from "./checkin-actions";
 import { QuickButton } from "./QuickButton";
-import { quickMonster, quickMood, quickWater } from "./quick-actions";
+import { quickMeal, quickMonster, quickMood, quickWater } from "./quick-actions";
 
 const ago = (d: Date) => {
   const h = Math.floor((Date.now() - +d) / 36e5);
@@ -38,13 +39,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   ];
   const tiles = orderTiles(all, await getOrder(db, user.id));
   const day = today();
-  const [days, moods, intakes] = await Promise.all([goalDays(db, user.id), moodLogsBetween(db, user.id, ...dayRange(day)), intakeBetween(db, user.id, ...dayRange(day))]);
+  const [days, moods, intakes, fast] = await Promise.all([goalDays(db, user.id), moodLogsBetween(db, user.id, ...dayRange(day)), intakeBetween(db, user.id, ...dayRange(day)), fasting(db, user.id)]);
   const p = progress(days, day), got = days.get(day) ?? new Set<Goal>();
   const ml = intakes.reduce((n, r) => n + (r.kind === "water" ? r.amountMl ?? 0 : 0), 0);
   const caffeine = intakes.reduce((n, r) => n + (r.caffeineMg ?? 0), 0);
   const cans = intakes.filter((r) => r.name === WHITE_MONSTER.name).length;
   const litres = (n: number) => (n / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 });
   const earned = badges(p);
+  const ate = <form action={quickMeal}><QuickButton label="Log a meal now and restart the fasting timer">Ate now</QuickButton></form>;
   return (
     <>
       <Nav />
@@ -78,6 +80,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         <li className={got.has("body") ? "done" : ""}>
           <div><strong>Body check</strong><span className="hint">Weight, factor or symptom</span></div>
           <a href="/weight/new">Log weight</a>
+        </li>
+      </ul>
+
+      <h2>Fasting</h2>
+      <ul className="goals plain">
+        <li>
+          {fast ? <FastTimer since={+fast.since} now={Date.now()} ends={timeOf(new Date(+fast.since + FAST_HOURS * 36e5))} lastMs={fast.lastMs}>{ate}</FastTimer>
+            : <><div><strong>No meal logged yet</strong><span className="hint">The timer starts with your last meal</span></div>{ate}</>}
         </li>
       </ul>
 
