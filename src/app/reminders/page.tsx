@@ -16,7 +16,7 @@ export default async function Reminders() {
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Reminders</h1>
+      <h1>Reminders</h1>
       {!on ? (
         <p className="card">Notifications are not set up on this server. The administrator must set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT.</p>
       ) : (

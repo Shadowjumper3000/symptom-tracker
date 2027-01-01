@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
-import { shiftDay } from "@/lib/day";
+import { dayKey, shiftDay } from "@/lib/day";
 import { getDb } from "@/db";
-import { entriesBetween, factorLogsBetween, measurementsBetween, medLogsBetween, moodLogsBetween } from "@/lib/data";
+import { entriesBetween, factorLogsBetween, intakeBetween, measurementsBetween, medLogsBetween, moodLogsBetween } from "@/lib/data";
 import { BUCKETS, correlation, dailySeries, factorEffects, frequency, parseRange, regionMeds, regionStats, regionTimeOfDay, sparkCards, summary, valueSeries, withMeds } from "@/lib/insights";
 import { ALL_REGIONS, REGION_IDS, regionLabel } from "@/lib/regions";
 import { currentUser } from "@/lib/session";
+import { Collapsible } from "../Collapsible";
 import { HeatMap } from "../HeatMap";
 import { CountChart, MedOverlayChart, SeverityChart } from "../Charts";
 import { Nav } from "../Nav";
@@ -18,7 +19,10 @@ export default async function Insights({ searchParams }: { searchParams: Promise
   const q = await searchParams;
   const r = parseRange(q);
   const db = await getDb();
-  const [all, ms, fl, mo, me] = await Promise.all([entriesBetween(db, user.id, r.start, r.end), medLogsBetween(db, user.id, r.start, r.end), factorLogsBetween(db, user.id, r.start, r.end), moodLogsBetween(db, user.id, r.start, r.end), measurementsBetween(db, user.id, r.start, r.end)]);
+  const [all, ms, fl, mo, me, intakes] = await Promise.all([entriesBetween(db, user.id, r.start, r.end), medLogsBetween(db, user.id, r.start, r.end), factorLogsBetween(db, user.id, r.start, r.end), moodLogsBetween(db, user.id, r.start, r.end), measurementsBetween(db, user.id, r.start, r.end), intakeBetween(db, user.id, r.start, r.end)]);
+  const caffeine = new Map<string, number>();
+  for (const x of intakes) if (x.caffeineMg) caffeine.set(dayKey(x.at), (caffeine.get(dayKey(x.at)) ?? 0) + x.caffeineMg);
+  const caffeineS = valueSeries([...caffeine].map(([d, v]) => ({ at: new Date(`${d}T12:00`), v })), r.from, r.to);
   const trendOf = (v: { points: { v: number }[] }) => { const n = v.points.length; return n < 2 ? "Not enough data for a trend" : v.points[n - 1].v === v.points[0].v ? "Stable" : `${v.points[n - 1].v > v.points[0].v ? "Up" : "Down"} from ${v.points[0].v} to ${v.points[n - 1].v}`; };
   const moodS = valueSeries(mo.map((x) => ({ at: x.at, v: x.mood })), r.from, r.to);
   const measureGroups = [...new Map(me.map((x) => [x.kind === "custom" ? `custom:${x.label}` : x.kind, x])).values()].map((x) => {
@@ -38,25 +42,25 @@ export default async function Insights({ searchParams }: { searchParams: Promise
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Insights</h1>
+      <h1>Insights</h1>
       <div className="chips" role="group" aria-label="Range">
         {[7, 28, 90].map((n) => (
           <a key={n} className={r.from === shiftDay(r.to, 1 - n) ? "chip on" : "chip"} href={`/insights?from=${shiftDay(r.to, 1 - n)}&to=${r.to}${symptom ? `&symptom=${encodeURIComponent(symptom)}` : ""}`}>{n}d</a>
         ))}
       </div>
-      <RangeForm from={r.from} to={r.to} symptom={symptom} symptoms={names} region={region} regions={[...new Map(ALL_REGIONS.map((g) => [g.id, { id: g.id, label: g.label }])).values()]} action="/insights" />
-      <p className="row" id="export">
-        <a href={`/api/export/entries?${rangeQ}`}>Symptoms CSV</a>
-        <a href={`/api/export/meds?${rangeQ}`}>Medications CSV</a>
-        <a href={`/api/export/factors?${rangeQ}`}>Factors CSV</a>
-        <a href={`/api/export/mood?${rangeQ}`}>Mood CSV</a>
-        <a href={`/api/export/measurements?${rangeQ}`}>Measurements CSV</a>
-        <a href={`/api/export/nutrition?${rangeQ}`}>Nutrition CSV</a>
-        <a href={`/api/export/journal?${rangeQ}`}>Journal CSV</a>
-        <a href={`/report?${rangeQ}`}>Printable report</a>
-        <a href="/account">Account and full export</a>
-      </p>
-      {all.length === 0 ? <p className="hint">No entries in this range.</p> : (
+      <Collapsible summary="Dates and filters" open={!!(symptom || region)}><RangeForm from={r.from} to={r.to} symptom={symptom} symptoms={names} region={region} regions={[...new Map(ALL_REGIONS.map((g) => [g.id, { id: g.id, label: g.label }])).values()]} action="/insights" /></Collapsible>
+      {all.length === 0 && <p className="hint">No symptoms logged in this range.</p>}
+      {(mo.length > 0 || measureGroups.length > 0 || caffeine.size > 0) && (
+        <>
+          <h2>Mood, caffeine and measurements</h2>
+          <ul className="spark-cards">
+            {mo.length > 0 && <li className="card"><div className="spark-head"><h2>Mood</h2><span className="badge">{moodS.points.length ? MOODS[Math.round(moodS.points.reduce((a, p) => a + p.v, 0) / moodS.points.length) - 1] : ""}</span></div><TrendSpark {...moodS} /><p className="hint">{mo.length} {mo.length === 1 ? "log" : "logs"} · {trendOf(moodS)}</p></li>}
+            {caffeine.size > 0 && <li className="card"><div className="spark-head"><h2>Caffeine</h2><span className="badge">{Math.round([...caffeine.values()].reduce((a, v) => a + v, 0) / caffeine.size)} mg</span></div><TrendSpark {...caffeineS} /><p className="hint">Average on {caffeine.size} {caffeine.size === 1 ? "day" : "days"} with caffeine · {trendOf(caffeineS)}</p></li>}
+            {measureGroups.map((g) => <li key={g.key} className="card"><div className="spark-head"><h2>{g.title}</h2><span className="badge">{g.unit}</span></div><TrendSpark {...g.s} /><p className="hint">{trendOf(g.s)}</p></li>)}
+          </ul>
+        </>
+      )}
+      {all.length > 0 && (
         <>
           <ul className="spark-cards">
             {sparkCards(bySymptom, r.from, r.to).map((c) => (
@@ -67,15 +71,6 @@ export default async function Insights({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
-          {(mo.length > 0 || measureGroups.length > 0) && (
-            <>
-              <h2>Mood and measurements</h2>
-              <ul className="spark-cards">
-                {mo.length > 0 && <li className="card"><div className="spark-head"><h2>Mood</h2><span className="badge">{moodS.points.length ? MOODS[Math.round(moodS.points.reduce((a, p) => a + p.v, 0) / moodS.points.length) - 1] : ""}</span></div><TrendSpark {...moodS} /><p className="hint">{mo.length} {mo.length === 1 ? "log" : "logs"} · {trendOf(moodS)}</p></li>}
-                {measureGroups.map((g) => <li key={g.key} className="card"><div className="spark-head"><h2>{g.title}</h2><span className="badge">{g.unit}</span></div><TrendSpark {...g.s} /><p className="hint">{trendOf(g.s)}</p></li>)}
-              </ul>
-            </>
-          )}
           <h2>Factors and symptoms</h2>
           <p className="hint">Average daily severity on symptom days with versus without a factor. Overlap, not cause.</p>
           {factorEffects(es, fl).length === 0 ? <p className="hint">No factors logged on symptom days in this range.</p> : <div className="scroll"><table>
@@ -84,9 +79,10 @@ export default async function Insights({ searchParams }: { searchParams: Promise
           </table></div>}
           <h2>Severity and pain over time</h2>
           <SeverityChart data={series} />
-          <h2>When it happens</h2>
+          <Collapsible summary="When it happens">
           <CountChart data={frequency(es).weekday} label="Entries by weekday" />
           <CountChart data={frequency(es).timeOfDay} label="Entries by time of day" />
+          </Collapsible>
           <h2>Where it hurts</h2>
           {stats.length === 0 ? <p className="hint">No body regions recorded in this range.</p> : (
             <>
@@ -97,6 +93,7 @@ export default async function Insights({ searchParams }: { searchParams: Promise
                 <thead><tr><th>Region</th><th>Entries</th><th>Avg severity</th></tr></thead>
                 <tbody>{rs.map((x) => <tr key={x.region}><td>{regionLabel(x.region)}</td><td>{x.count}</td><td>{x.avgSeverity}</td></tr>)}</tbody>
               </table></div>}
+              <Collapsible summary="Region by time of day and medication">
               <h3>Region and time of day</h3>
               <div className="scroll"><table>
                 <thead><tr><th>Region</th>{BUCKETS.map((b) => <th key={b}>{b}</th>)}</tr></thead>
@@ -108,23 +105,37 @@ export default async function Insights({ searchParams }: { searchParams: Promise
                 <thead><tr><th>Region</th><th>Medication</th><th>Entries that day</th><th>All entries</th></tr></thead>
                 <tbody>{rm.map((x) => <tr key={x.region + x.medication}><td>{regionLabel(x.region)}</td><td>{x.medication}</td><td>{x.sameDay}</td><td>{x.total}</td></tr>)}</tbody>
               </table></div>}
+              </Collapsible>
             </>
           )}
-          <h2>Medications overlaid</h2>
-          <MedOverlayChart data={withMeds(series, ms)} />
           <h2>Summary</h2>
           <div className="scroll"><table>
             <thead><tr><th>Symptom</th><th>Count</th><th>Avg severity</th><th>Max severity</th><th>Avg pain</th><th>Max pain</th></tr></thead>
             <tbody>{summary(es).map((s) => <tr key={s.symptom}><td>{s.symptom}</td><td>{s.count}</td><td>{s.avgSeverity}</td><td>{s.maxSeverity}</td><td>{s.avgPain}</td><td>{s.maxPain}</td></tr>)}</tbody>
           </table></div>
-          <h2>Symptom days and medication days</h2>
+          <Collapsible summary="Symptoms and medication">
+          <MedOverlayChart data={withMeds(series, ms)} />
+          <h3>Symptom days and medication days</h3>
           <p className="hint">Share of days with a symptom entry, on days a medication was taken versus not. This shows overlap, not cause.</p>
           <div className="scroll"><table>
             <thead><tr><th>Medication</th><th>Days taken</th><th>Symptom days when taken</th><th>Days not taken</th><th>Symptom days when not</th></tr></thead>
             <tbody>{correlation(es, ms, r.from, r.to).map((c) => <tr key={c.name}><td>{c.name}</td><td>{c.daysTaken}</td><td>{c.symptomRateTaken ?? "-"}%</td><td>{c.daysNotTaken}</td><td>{c.symptomRateNotTaken ?? "-"}%</td></tr>)}</tbody>
           </table></div>
+          </Collapsible>
         </>
       )}
+      <h2 id="export">Export and report</h2>
+      <p className="row">
+        <a href={`/api/export/entries?${rangeQ}`}>Symptoms CSV</a>
+        <a href={`/api/export/meds?${rangeQ}`}>Medications CSV</a>
+        <a href={`/api/export/factors?${rangeQ}`}>Factors CSV</a>
+        <a href={`/api/export/mood?${rangeQ}`}>Mood CSV</a>
+        <a href={`/api/export/measurements?${rangeQ}`}>Measurements CSV</a>
+        <a href={`/api/export/nutrition?${rangeQ}`}>Nutrition CSV</a>
+        <a href={`/api/export/journal?${rangeQ}`}>Journal CSV</a>
+        <a href={`/report?${rangeQ}`}>Printable report</a>
+        <a href="/account">Account and full export</a>
+      </p>
     </>
   );
 }

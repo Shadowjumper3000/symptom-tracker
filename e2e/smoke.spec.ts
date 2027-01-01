@@ -64,10 +64,25 @@ test("register, add symptom and medication, view chart, export CSV", async ({ pa
   await page.getByRole("button", { name: "Save entry" }).click();
   await expect(page.getByText("Smoke journal text")).toBeVisible();
 
+  // Today: one-tap logs move the goals and the caffeine total
+  await page.goto("/");
+  await expect(page.getByText("Goals: 3 of 4")).toBeVisible(); // mood, meal and body check are in, water is at 0.3 of 4 L
+  for (const l of ["1.05", "1.8", "2.55", "3.3", "4.05"]) {
+    await page.getByRole("button", { name: "Add 750 ml water" }).click();
+    await expect(page.getByText(`${l} of 4 L`)).toBeVisible();
+  }
+  await expect(page.getByText("All four goals done")).toBeVisible();
+  await expect(page.getByText("50 of 100 points")).toBeVisible();
+  await page.getByRole("button", { name: "Log a White Monster" }).click();
+  await expect(page.getByText("1 can · 150 of max 400 mg")).toBeVisible();
+  await page.goto("/timeline");
+  await expect(page.getByText("White Monster: 500 ml, 150 mg caffeine")).toBeVisible();
+
   await page.goto("/insights");
+  await expect(page.locator(".spark-cards .card", { hasText: "Caffeine" })).toContainText("150 mg");
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Smoke symptom" })).toBeVisible();
-  await expect(page.locator(".spark-cards .card").first()).toContainText("Smoke symptom");
+  await expect(page.locator(".spark-cards .card", { hasText: "Smoke symptom" })).toBeVisible();
   await expect(page.locator(".spark-cards .card", { hasText: "Mood" })).toContainText("Good");
   await expect(page.locator(".spark-cards .card", { hasText: "Blood pressure" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Factors and symptoms" })).toBeVisible();
@@ -118,7 +133,7 @@ test("session survives a reload; weight tile and check-in order", async ({ page 
   await expect(page).toHaveURL("/");
   await page.reload();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "Check-In" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   await page.goto("/insights");
   await expect(page).toHaveURL(/\/insights/);
 

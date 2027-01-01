@@ -45,6 +45,7 @@ export const measurementSchema = z.object({
 export const intakeSchema = z.object({
   kind: z.enum(INTAKE_KINDS), name: text(60), occurredAt: when,
   amountMl: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(1).max(10000).nullable()),
+  caffeineMg: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(0).max(2000).nullable()),
 });
 export const journalSchema = z.object({ body: text(5000), occurredAt: when });
 
@@ -257,7 +258,7 @@ export async function deleteIntake(db: Db, userId: string, logId: string): Promi
   return r.length ? { ok: true, value: undefined } : NOT_FOUND;
 }
 export const intakeBetween = (db: Db, userId: string, from: Date, to: Date) =>
-  db.select({ id: intakeLogs.id, at: intakeLogs.occurredAt, kind: intakeLogs.kind, name: intakeLogs.name, amountMl: intakeLogs.amountMl }).from(intakeLogs)
+  db.select({ id: intakeLogs.id, at: intakeLogs.occurredAt, kind: intakeLogs.kind, name: intakeLogs.name, amountMl: intakeLogs.amountMl, caffeineMg: intakeLogs.caffeineMg }).from(intakeLogs)
     .where(and(eq(intakeLogs.userId, userId), gte(intakeLogs.occurredAt, from), lt(intakeLogs.occurredAt, to)))
     .orderBy(desc(intakeLogs.occurredAt));
 
@@ -318,6 +319,22 @@ export async function lastLogged(db: Db, userId: string) {
   const [j] = await db.select({ at: journalEntries.occurredAt }).from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.occurredAt)).limit(1);
   return { entry: e, med: m, factor: f, mood: mo, measure: me, weight: wt, intake: n, water: w, journal: j };
 }
+
+export const drinkSchema = z.object({
+  name: text(60), amountMl: z.number().int().min(1).max(5000).optional(), caffeineMg: z.number().int().min(0).max(2000).optional(),
+  at: z.coerce.date().refine((d) => !isNaN(+d), "Invalid time").optional(), clientId: text(100),
+});
+/** Remote drink log (bar widget). A repeated clientId is a no-op, so retries are safe. */
+export async function addDrink(db: Db, userId: string, raw: unknown): Promise<Res<{ duplicate: boolean }>> {
+  const p = drinkSchema.safeParse(raw);
+  if (!p.success) return fail(p.error);
+  const { at, ...drink } = p.data;
+  const rows = await db.insert(intakeLogs).values({ ...drink, userId, kind: "drink", occurredAt: at ?? new Date() }).onConflictDoNothing().returning({ id: intakeLogs.id });
+  return { ok: true, value: { duplicate: !rows.length } };
+}
+/** Undo by the client's own id; only drinks, so a key cannot remove other data. */
+export const deleteDrink = (db: Db, userId: string, clientId: string) =>
+  db.delete(intakeLogs).where(and(eq(intakeLogs.userId, userId), eq(intakeLogs.clientId, clientId), eq(intakeLogs.kind, "drink")));
 
 export const waterSchema = z.object({
   amountMl: z.number().int().min(-5000).max(5000).refine((n) => n !== 0, "amountMl must not be 0"), // negative = correction

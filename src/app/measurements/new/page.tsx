@@ -14,7 +14,7 @@ export default async function New({ searchParams }: { searchParams: Promise<{ da
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Measurement</h1>
+      <h1>Measurement</h1>
       <Form action={saveMeasurement} submit="Log measurement">
         <label htmlFor="kind">Type</label>
         <select id="kind" name="kind" defaultValue="temperature">

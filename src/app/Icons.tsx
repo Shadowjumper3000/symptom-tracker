@@ -26,3 +26,12 @@ export function Icon({ name }: { name: keyof typeof P | string }) {
     </svg>
   );
 }
+/** Mood face 1 (very low) to 5 (very good); the button around it carries the label. */
+export function Face({ mood }: { mood: number }) {
+  const bend = (mood - 3) * 2.4; // mouth: positive smiles, negative frowns
+  return (
+    <svg className="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d={`M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 15q4 ${bend} 8 0M9 9.5h.01M15 9.5h.01`} />
+    </svg>
+  );
+}

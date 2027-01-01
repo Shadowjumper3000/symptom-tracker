@@ -20,7 +20,7 @@ export default async function Account() {
       <h2>Export all my data</h2>
       <p><a href="/api/export/json">Download JSON</a></p>
       <h2>API keys</h2>
-      <p>Keys let scripts and phone shortcuts log water intake (see the README). A revoked key stops working at once.</p>
+      <p>Keys let scripts and phone shortcuts log water and drinks (see the README). A revoked key stops working at once.</p>
       <ul>
         {keys.map((k) => (
           <li key={k.id}>

@@ -13,7 +13,7 @@ export default async function New({ searchParams }: { searchParams: Promise<{ da
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Water</h1>
+      <h1>Water</h1>
       <Form action={saveIntake} submit="Log water">
         <input type="hidden" name="kind" value="water" />
         <input type="hidden" name="name" value="Water" />

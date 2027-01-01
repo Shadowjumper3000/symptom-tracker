@@ -32,6 +32,16 @@ test("water API: key from the account page, add is idempotent, revoked key is re
   const day = Object.keys(body.totals)[0];
   expect(await (await request.get(`/api/water?date=${day}`, { headers: auth })).json()).toEqual({ date: day, totalMl: 1000 });
 
+  // Drinks use the same key: idempotent add, undo by clientId
+  expect((await request.get("/api/drinks", { maxRedirects: 0 })).status()).toBe(401);
+  const can = { name: "White Monster", amountMl: 500, caffeineMg: 150, clientId: "can-1" };
+  expect((await request.post("/api/drinks", { headers: auth, data: can })).status()).toBe(201);
+  expect((await request.post("/api/drinks", { headers: auth, data: can })).status()).toBe(200);
+  expect((await request.post("/api/drinks", { headers: auth, data: { name: "x" } })).status()).toBe(400);
+  expect((await (await request.get("/api/drinks", { headers: auth })).json()).caffeineMg).toBe(150);
+  expect((await request.delete("/api/drinks?clientId=can-1", { headers: auth })).status()).toBe(200);
+  expect((await (await request.get("/api/drinks", { headers: auth })).json()).drinks).toHaveLength(0);
+
   await page.goto("/account");
   await page.getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByText("(revoked)")).toBeVisible();

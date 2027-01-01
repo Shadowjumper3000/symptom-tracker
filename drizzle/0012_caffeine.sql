@@ -1,0 +1,1 @@
+ALTER TABLE "intake_logs" ADD COLUMN "caffeine_mg" integer;

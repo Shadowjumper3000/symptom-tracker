@@ -8,7 +8,7 @@ import { MEASURE_LABELS, MOODS } from "@/lib/mood";
 import { removeEntry, removeFactorLog, removeIntake, removeJournal, removeMeasurement, removeMedLog, removeMoodLog } from "../data-actions";
 import { Nav } from "../Nav";
 
-const avgSev = (es: { severity: number }[]) => Math.round((es.reduce((a, e) => a + e.severity, 0) / es.length) * 10) / 10;
+type Row = { id: string; at: Date; what: React.ReactNode; extra?: React.ReactNode; edit?: string; remove: (id: string, f: FormData) => Promise<void>; label: string };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
   const user = await currentUser();
@@ -18,6 +18,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const db = await getDb();
   const [entries, logs, facs, moods, meas, intakes, notes] = await Promise.all([entriesBetween(db, user.id, from, to), medLogsBetween(db, user.id, from, to), factorLogsBetween(db, user.id, from, to), moodLogsBetween(db, user.id, from, to), measurementsBetween(db, user.id, from, to), intakeBetween(db, user.id, from, to), journalBetween(db, user.id, from, to)]);
   const pretty = from.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const rows: Row[] = [
+    ...entries.map((e) => ({ id: e.id, at: e.at, label: e.symptom, edit: `/entry/${e.id}`, remove: removeEntry,
+      what: <><strong>{e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10{e.painCharacter ? ` (${e.painCharacter})` : ""}, {e.persistence.replace("_", " ")}</>,
+      extra: <>{e.regions.length > 0 && <p className="hint">{e.regions.map(regionLabel).join(", ")}</p>}{e.note && <p>{e.note}</p>}</> })),
+    ...logs.map((l) => ({ id: l.id, at: l.at, label: l.name, edit: `/meds/log/${l.id}`, remove: removeMedLog, what: <><strong>{l.name}</strong>: {l.dose} {l.unit}</>, extra: l.note && <p>{l.note}</p> })),
+    ...moods.map((m) => ({ id: m.id, at: m.at, label: "mood", remove: removeMoodLog, what: <><strong>Mood</strong>: {MOODS[m.mood - 1]} ({m.mood}/5)</>, extra: m.note && <p>{m.note}</p> })),
+    ...facs.map((f) => ({ id: f.id, at: f.at, label: f.name, remove: removeFactorLog, what: <strong>{f.name}</strong> })),
+    ...meas.map((m) => ({ id: m.id, at: m.at, label: m.label ?? MEASURE_LABELS[m.kind], remove: removeMeasurement, what: <><strong>{m.label ?? MEASURE_LABELS[m.kind]}</strong>: {m.value}{m.value2 != null ? `/${m.value2}` : ""} {m.unit}</> })),
+    ...intakes.map((n) => ({ id: n.id, at: n.at, label: n.name, remove: removeIntake, what: <><strong>{n.name}</strong>{n.amountMl ? `: ${n.amountMl} ml` : ""}{n.caffeineMg ? `, ${n.caffeineMg} mg caffeine` : ""}</> })),
+    ...notes.map((j) => ({ id: j.id, at: j.at, label: "journal note", remove: removeJournal, what: <strong>Journal</strong>, extra: <p>{j.body}</p> })),
+  ].sort((x, y) => +y.at - +x.at);
   return (
     <>
       <Nav email={user.email} />
@@ -26,106 +37,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <h1>{pretty}</h1>
         <a href={`/timeline?day=${shiftDay(day, 1)}`} aria-label="Next day">Next &rarr;</a>
       </div>
-      <p><a className="btn" href={`/entry/new?day=${day}`}>Add symptom entry</a></p>
-      <section className="card day-card">
-      <h2>Symptoms</h2>
-      {entries.length === 0 && <p className="hint">Nothing logged.</p>}
-      <ul className="items">
-        {entries.map((e) => (
-          <li key={e.id}>
-            <strong>{timeOf(e.at)} {e.symptom}</strong>: severity {e.severity}/10, pain {e.pain}/10{e.painCharacter ? ` (${e.painCharacter})` : ""}, {e.persistence.replace("_", " ")}
-            {e.regions.length > 0 && <p className="hint">{e.regions.map(regionLabel).join(", ")}</p>}
-            {e.note && <p>{e.note}</p>}
-            <div className="row">
-              <a href={`/entry/${e.id}`}>Edit</a>
-              <form action={removeEntry.bind(null, e.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
+      {rows.length === 0 && <p className="hint">Nothing logged on this day.</p>}
+      <ul className="log">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <time>{timeOf(r.at)}</time>
+            <div className="log-body"><span>{r.what}</span>{r.extra}</div>
+            <div className="log-actions">
+              {r.edit && <a href={r.edit} aria-label={`Edit ${r.label}`}>Edit</a>}
+              <form action={r.remove.bind(null, r.id)}><input type="hidden" name="day" value={day} /><button className="link remove" type="submit" aria-label={`Delete ${r.label}`}>Delete</button></form>
             </div>
           </li>
         ))}
       </ul>
-      {entries.length > 0 && <p className="card-foot">{avgSev(entries)} avg severity, {entries.length} {entries.length === 1 ? "symptom" : "symptoms"}</p>}
-      </section>
-      <section className="card day-card">
-      <h2>Medications and supplements</h2>
-      {logs.length === 0 && <p className="hint">Nothing logged.</p>}
-      <ul className="items">
-        {logs.map((l) => (
-          <li key={l.id}>
-            <strong>{timeOf(l.at)} {l.name}</strong>: {l.dose} {l.unit} ({l.kind})
-            {l.note && <p>{l.note}</p>}
-            <div className="row">
-              <a href={`/meds/log/${l.id}`}>Edit</a>
-              <form action={removeMedLog.bind(null, l.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {logs.length > 0 && <p className="card-foot">{logs.length} {logs.length === 1 ? "dose" : "doses"} logged</p>}
-      </section>
-      <section className="card day-card">
-      <h2>Mood</h2>
-      {moods.length === 0 && <p className="hint">Nothing logged. <a href={`/mood/new?day=${day}`}>Add mood</a></p>}
-      <ul className="items">
-        {moods.map((m) => (
-          <li key={m.id}>
-            <strong>{timeOf(m.at)} {MOODS[m.mood - 1]}</strong> ({m.mood}/5)
-            {m.note && <p>{m.note}</p>}
-            <div className="row">
-              <form action={removeMoodLog.bind(null, m.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form>
-            </div>
-          </li>
-        ))}
-      </ul>
-      </section>
-      <section className="card day-card">
-      <h2>Factors</h2>
-      {facs.length === 0 && <p className="hint">Nothing logged. <a href={`/factors?day=${day}`}>Add factors</a></p>}
-      <ul className="items">
-        {facs.map((f) => (
-          <li key={f.id} className="row">
-            <span><strong>{timeOf(f.at)} {f.name}</strong> <span className="hint">({f.group})</span></span>
-            <form action={removeFactorLog.bind(null, f.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit" aria-label={`Delete ${f.name}`}>Delete</button></form>
-          </li>
-        ))}
-      </ul>
-      </section>
-      <section className="card day-card">
-      <h2>Measurements</h2>
-      {meas.length === 0 && <p className="hint">Nothing logged. <a href={`/measurements/new?day=${day}`}>Add measurement</a></p>}
-      <ul className="items">
-        {meas.map((m) => (
-          <li key={m.id}>
-            <strong>{timeOf(m.at)} {m.label ?? MEASURE_LABELS[m.kind]}</strong>: {m.value}{m.value2 != null ? `/${m.value2}` : ""} {m.unit}
-            <div className="row"><form action={removeMeasurement.bind(null, m.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form></div>
-          </li>
-        ))}
-      </ul>
-      </section>
-      <section className="card day-card">
-      <h2>Nutrition and fluids</h2>
-      {intakes.length === 0 && <p className="hint">Nothing logged. <a href={`/nutrition/new?day=${day}`}>Add meal or drink</a></p>}
-      <ul className="items">
-        {intakes.map((n) => (
-          <li key={n.id}>
-            <strong>{timeOf(n.at)} {n.name}</strong> <span className="hint">({n.kind}{n.amountMl ? `, ${n.amountMl} ml` : ""})</span>
-            <div className="row"><form action={removeIntake.bind(null, n.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form></div>
-          </li>
-        ))}
-      </ul>
-      </section>
-      <section className="card day-card">
-      <h2>Journal</h2>
-      {notes.length === 0 && <p className="hint">Nothing logged. <a href={`/journal/new?day=${day}`}>Write a note</a></p>}
-      <ul className="items">
-        {notes.map((j) => (
-          <li key={j.id}>
-            <strong>{timeOf(j.at)}</strong>
-            <p>{j.body}</p>
-            <div className="row"><form action={removeJournal.bind(null, j.id)}><input type="hidden" name="day" value={day} /><button className="danger" type="submit">Delete</button></form></div>
-          </li>
-        ))}
-      </ul>
-      </section>
+      <p className="add-links">Add: <a href={`/entry/new?day=${day}`}>symptom</a> <a href={`/mood/new?day=${day}`}>mood</a> <a href={`/nutrition/new?day=${day}`}>meal or drink</a> <a href={`/water/new?day=${day}`}>water</a> <a href={`/factors?day=${day}`}>factor</a> <a href={`/measurements/new?day=${day}`}>measurement</a> <a href={`/journal/new?day=${day}`}>note</a></p>
     </>
   );
 }

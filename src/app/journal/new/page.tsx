@@ -13,7 +13,7 @@ export default async function New({ searchParams }: { searchParams: Promise<{ da
   return (
     <>
       <Nav email={user.email} />
-      <h1 className="accent">Journal</h1>
+      <h1>Journal</h1>
       <Form action={saveJournal} submit="Save entry">
         <label htmlFor="body">Entry</label>
         <textarea id="body" name="body" rows={6} maxLength={5000} required />
